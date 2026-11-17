@@ -9,7 +9,6 @@ import (
 	"math/rand/v2"
 )
 
-// NewBottleOfEnchanting ...
 func NewBottleOfEnchanting(opts world.EntitySpawnOpts, owner world.Entity) *world.EntityHandle {
 	conf := bottleOfEnchantingConf
 	conf.Owner = owner.H()
@@ -25,15 +24,12 @@ var bottleOfEnchantingConf = ProjectileBehaviourConfig{
 	Damage:   -1,
 }
 
-// spawnExperience spawns experience orbs with a value of 3-11 at the target of
-// a trace.Result.
 func spawnExperience(_ *Ent, tx *world.Tx, target trace.Result) {
 	for _, orb := range NewExperienceOrbs(target.Position(), rand.IntN(9)+3) {
 		tx.AddEntity(orb)
 	}
 }
 
-// BottleOfEnchantingType is a world.EntityType for BottleOfEnchanting.
 var BottleOfEnchantingType bottleOfEnchantingType
 
 type bottleOfEnchantingType struct{}
@@ -42,8 +38,6 @@ func (t bottleOfEnchantingType) Open(tx *world.Tx, handle *world.EntityHandle, d
 	return &Ent{tx: tx, handle: handle, data: data}
 }
 
-// Glint returns true if the bottle should render with glint. It always returns
-// true for bottles of enchanting.
 func (bottleOfEnchantingType) Glint() bool {
 	return true
 }

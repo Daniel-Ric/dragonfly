@@ -7,18 +7,12 @@ import (
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-// Farmland is a block that crops are grown on. Farmland is created by interacting with a grass or dirt block using a
-// hoe. Farmland can be hydrated by nearby water, with no hydration resulting in it turning into a dirt block.
 type Farmland struct {
 	tilledGrass
 
-	// Hydration is how much moisture the farmland block has. Hydration starts at 0 & caps at 7. During a random tick
-	// update, if there is water within 4 blocks from the farmland block, hydration is set to 7. Otherwise, it
-	// decrements until it turns into dirt.
 	Hydration int
 }
 
-// SoilFor ...
 func (f Farmland) SoilFor(block world.Block) bool {
 	switch block.(type) {
 	case ShortGrass, Fern, DoubleTallGrass, Flower, DoubleFlower, NetherSprouts, PinkPetals, DeadBush, Sapling, RedShrub:
@@ -27,14 +21,12 @@ func (f Farmland) SoilFor(block world.Block) bool {
 	return false
 }
 
-// NeighbourUpdateTick ...
 func (f Farmland) NeighbourUpdateTick(pos, _ cube.Pos, tx *world.Tx) {
 	if solid := tx.Block(pos.Side(cube.FaceUp)).Model().FaceSolid(pos.Side(cube.FaceUp), cube.FaceDown, tx); solid {
 		tx.SetBlock(pos, Dirt{}, nil)
 	}
 }
 
-// RandomTick ...
 func (f Farmland) RandomTick(pos cube.Pos, tx *world.Tx, _ *rand.Rand) {
 	if !f.hydrated(pos, tx) {
 		if f.Hydration > 0 {
@@ -52,7 +44,6 @@ func (f Farmland) RandomTick(pos cube.Pos, tx *world.Tx, _ *rand.Rand) {
 	}
 }
 
-// hydrated checks for water within 4 blocks in each direction from the farmland.
 func (f Farmland) hydrated(pos cube.Pos, tx *world.Tx) bool {
 	posX, posY, posZ := pos.X(), pos.Y(), pos.Z()
 	for y := 0; y <= 1; y++ {
@@ -69,7 +60,6 @@ func (f Farmland) hydrated(pos cube.Pos, tx *world.Tx) bool {
 	return false
 }
 
-// EntityLand ...
 func (f Farmland) EntityLand(pos cube.Pos, tx *world.Tx, e world.Entity, _ *float64) {
 	if living, ok := e.(livingEntity); ok {
 		if fall, ok := living.(fallDistanceEntity); ok && rand.Float64() < fall.FallDistance()-0.5 {
@@ -81,30 +71,24 @@ func (f Farmland) EntityLand(pos cube.Pos, tx *world.Tx, e world.Entity, _ *floa
 	}
 }
 
-// fallDistanceEntity is an entity that has a fall distance.
 type fallDistanceEntity interface {
-	// ResetFallDistance resets the entities fall distance.
 	ResetFallDistance()
-	// FallDistance returns the entities fall distance.
+
 	FallDistance() float64
 }
 
-// BreakInfo ...
 func (f Farmland) BreakInfo() BreakInfo {
 	return newBreakInfo(0.6, alwaysHarvestable, shovelEffective, oneOf(Dirt{}))
 }
 
-// EncodeBlock ...
 func (f Farmland) EncodeBlock() (name string, properties map[string]any) {
 	return "minecraft:farmland", map[string]any{"moisturized_amount": int32(f.Hydration)}
 }
 
-// EncodeItem ...
 func (f Farmland) EncodeItem() (name string, meta int16) {
 	return "minecraft:farmland", 0
 }
 
-// allFarmland returns all possible states that a block of farmland can be in.
 func allFarmland() (b []world.Block) {
 	for i := 0; i <= 7; i++ {
 		b = append(b, Farmland{Hydration: i})

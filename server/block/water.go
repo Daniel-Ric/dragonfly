@@ -11,21 +11,16 @@ import (
 	"github.com/df-mc/dragonfly/server/world/sound"
 )
 
-// Water is a natural fluid that generates abundantly in the world.
 type Water struct {
 	empty
 
-	// Still makes the water appear as if it is not flowing.
 	Still bool
-	// Depth is the depth of the water. This is a number from 1-8, where 8 is a source block and 1 is the
-	// smallest possible water block.
+
 	Depth int
-	// Falling specifies if the water is falling. Falling water will always appear as a source block, but its
-	// behaviour differs when it starts spreading.
+
 	Falling bool
 }
 
-// ReplaceableBy ...
 func (w Water) ReplaceableBy(b world.Block) bool {
 	if _, ok := b.(LiquidRemovable); ok {
 		_, displacer := b.(world.LiquidDisplacer)
@@ -35,7 +30,6 @@ func (w Water) ReplaceableBy(b world.Block) bool {
 	return true
 }
 
-// EntityInside ...
 func (w Water) EntityInside(_ cube.Pos, _ *world.Tx, e world.Entity) {
 	if fallEntity, ok := e.(fallDistanceEntity); ok {
 		fallEntity.ResetFallDistance()
@@ -45,7 +39,6 @@ func (w Water) EntityInside(_ cube.Pos, _ *world.Tx, e world.Entity) {
 	}
 }
 
-// FillBottle ...
 func (w Water) FillBottle() (world.Block, item.Stack, bool) {
 	if w.Depth == 8 {
 		return w, item.NewStack(item.Potion{Type: potion.Water()}, 1), true
@@ -53,17 +46,14 @@ func (w Water) FillBottle() (world.Block, item.Stack, bool) {
 	return nil, item.Stack{}, false
 }
 
-// LiquidDepth returns the depth of the water.
 func (w Water) LiquidDepth() int {
 	return w.Depth
 }
 
-// SpreadDecay returns 1 - The amount of levels decreased upon spreading.
 func (Water) SpreadDecay() int {
 	return 1
 }
 
-// WithDepth returns the water with the depth passed.
 func (w Water) WithDepth(depth int, falling bool) world.Liquid {
 	w.Depth = depth
 	w.Falling = falling
@@ -71,22 +61,18 @@ func (w Water) WithDepth(depth int, falling bool) world.Liquid {
 	return w
 }
 
-// LiquidFalling returns Water.Falling.
 func (w Water) LiquidFalling() bool {
 	return w.Falling
 }
 
-// BlastResistance ...
 func (Water) BlastResistance() float64 {
 	return 100
 }
 
-// HasLiquidDrops ...
 func (Water) HasLiquidDrops() bool {
 	return false
 }
 
-// LiquidRemoveBlock drops the items of the removed block at the position passed if it has liquid drops.
 func (Water) LiquidRemoveBlock(pos cube.Pos, tx *world.Tx, removed world.Block) {
 	r, ok := removed.(LiquidRemovable)
 	if !ok || !r.HasLiquidDrops() {
@@ -101,15 +87,13 @@ func (Water) LiquidRemoveBlock(pos cube.Pos, tx *world.Tx, removed world.Block) 
 	}
 }
 
-// LightDiffusionLevel ...
 func (Water) LightDiffusionLevel() uint8 {
 	return 2
 }
 
-// ScheduledTick ...
 func (w Water) ScheduledTick(pos cube.Pos, tx *world.Tx, _ *rand.Rand) {
 	if w.Depth == 7 {
-		// Attempt to form new water source blocks.
+
 		count := 0
 		pos.Neighbours(func(neighbour cube.Pos) {
 			if neighbour[1] == pos[1] {
@@ -122,8 +106,7 @@ func (w Water) ScheduledTick(pos cube.Pos, tx *world.Tx, _ *rand.Rand) {
 		}, tx.Range())
 		if count >= 2 {
 			if !canFlowInto(w, tx, pos.Side(cube.FaceDown), true) {
-				// Only form a new source block if there either is no water below this block, or if the water
-				// below this is not falling (full source block).
+
 				res := Water{Depth: 8, Still: true}
 				ctx := tx.Event()
 				if tx.World().Handler().HandleLiquidFlow(ctx, pos, pos, res, w); ctx.Cancelled() {
@@ -136,22 +119,19 @@ func (w Water) ScheduledTick(pos cube.Pos, tx *world.Tx, _ *rand.Rand) {
 	tickLiquid(w, pos, tx)
 }
 
-// NeighbourUpdateTick ...
 func (w Water) NeighbourUpdateTick(pos, _ cube.Pos, tx *world.Tx) {
 	if tx.World().Dimension().WaterEvaporates() {
-		// Particles are spawned client-side.
+
 		tx.SetLiquid(pos, nil)
 		return
 	}
 	tx.ScheduleBlockUpdate(pos, w, time.Second/4)
 }
 
-// LiquidType ...
 func (Water) LiquidType() string {
 	return "water"
 }
 
-// Harden hardens the water if lava flows into it.
 func (w Water) Harden(pos cube.Pos, tx *world.Tx, flownIntoBy *cube.Pos) bool {
 	if flownIntoBy == nil {
 		return false
@@ -176,7 +156,6 @@ func (w Water) Harden(pos cube.Pos, tx *world.Tx, flownIntoBy *cube.Pos) bool {
 	return false
 }
 
-// EncodeBlock ...
 func (w Water) EncodeBlock() (name string, properties map[string]any) {
 	if w.Depth < 1 || w.Depth > 8 {
 		panic("invalid water depth, must be between 1 and 8")
@@ -191,7 +170,6 @@ func (w Water) EncodeBlock() (name string, properties map[string]any) {
 	return "minecraft:flowing_water", map[string]any{"liquid_depth": int32(v)}
 }
 
-// allWater returns a list of all water states.
 func allWater() (b []world.Block) {
 	f := func(still, falling bool) {
 		b = append(b, Water{Still: still, Falling: falling, Depth: 8})

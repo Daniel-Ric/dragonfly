@@ -13,42 +13,34 @@ import (
 	"time"
 )
 
-// Campfire is a block that can be used to cook food, pacify bees, act as a spread-proof light source, smoke signal or
-// damaging trap block.
 type Campfire struct {
 	transparent
 	bass
 	sourceWaterDisplacer
 
-	// Items represents the items in the campfire that are being cooked.
 	Items [4]CampfireItem
-	// Facing represents the direction that the campfire is facing.
+
 	Facing cube.Direction
-	// Extinguished is true if the campfire was extinguished by a water source.
+
 	Extinguished bool
-	// Type represents the type of Campfire, currently there are Normal and Soul campfires.
+
 	Type FireType
 }
 
-// CampfireItem holds data about the items in the campfire.
 type CampfireItem struct {
-	// Item is a specific item being cooked on top of the campfire.
 	Item item.Stack
-	// Time is the countdown of ticks until the food item is cooked (when 0).
+
 	Time time.Duration
 }
 
-// Model ...
 func (Campfire) Model() world.BlockModel {
 	return model.Campfire{}
 }
 
-// SideClosed ...
 func (Campfire) SideClosed(cube.Pos, cube.Pos, *world.Tx) bool {
 	return false
 }
 
-// BreakInfo ...
 func (c Campfire) BreakInfo() BreakInfo {
 	return newBreakInfo(2, alwaysHarvestable, axeEffective, func(t item.Tool, enchantments []item.Enchantment) []item.Stack {
 		if hasSilkTouch(enchantments) {
@@ -70,7 +62,6 @@ func (c Campfire) BreakInfo() BreakInfo {
 	})
 }
 
-// LightEmissionLevel ...
 func (c Campfire) LightEmissionLevel() uint8 {
 	if c.Extinguished {
 		return 0
@@ -78,7 +69,6 @@ func (c Campfire) LightEmissionLevel() uint8 {
 	return c.Type.LightLevel()
 }
 
-// Ignite ...
 func (c Campfire) Ignite(pos cube.Pos, tx *world.Tx, _ world.Entity) bool {
 	tx.PlaySound(pos.Vec3(), sound.Ignite{})
 	if !c.Extinguished {
@@ -93,7 +83,6 @@ func (c Campfire) Ignite(pos cube.Pos, tx *world.Tx, _ world.Entity) bool {
 	return true
 }
 
-// Splash ...
 func (c Campfire) Splash(tx *world.Tx, pos cube.Pos) {
 	if c.Extinguished {
 		return
@@ -102,7 +91,6 @@ func (c Campfire) Splash(tx *world.Tx, pos cube.Pos) {
 	c.extinguish(pos, tx)
 }
 
-// extinguish extinguishes the campfire.
 func (c Campfire) extinguish(pos cube.Pos, tx *world.Tx) {
 	tx.PlaySound(pos.Vec3Centre(), sound.FireExtinguish{})
 	c.Extinguished = true
@@ -114,7 +102,6 @@ func (c Campfire) extinguish(pos cube.Pos, tx *world.Tx) {
 	tx.SetBlock(pos, c, nil)
 }
 
-// Activate ...
 func (c Campfire) Activate(pos cube.Pos, _ cube.Face, tx *world.Tx, u item.User, ctx *item.UseContext) bool {
 	held, _ := u.HeldItems()
 	if held.Empty() {
@@ -153,7 +140,6 @@ func (c Campfire) Activate(pos cube.Pos, _ cube.Face, tx *world.Tx, u item.User,
 	return false
 }
 
-// UseOnBlock ...
 func (c Campfire) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *world.Tx, user item.User, ctx *item.UseContext) (used bool) {
 	pos, _, used = firstReplaceable(tx, pos, face, c)
 	if !used {
@@ -167,13 +153,12 @@ func (c Campfire) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *wor
 	return placed(ctx)
 }
 
-// Tick is called to cook the items within the campfire.
 func (c Campfire) Tick(_ int64, pos cube.Pos, tx *world.Tx) {
 	if c.Extinguished {
-		// Extinguished, do nothing.
+
 		return
 	}
-	if rand.Float64() <= 0.016 { // Every three or so seconds.
+	if rand.Float64() <= 0.016 {
 		tx.PlaySound(pos.Vec3Centre(), sound.CampfireCrackle{})
 	}
 
@@ -199,7 +184,6 @@ func (c Campfire) Tick(_ int64, pos cube.Pos, tx *world.Tx) {
 	}
 }
 
-// NeighbourUpdateTick ...
 func (c Campfire) NeighbourUpdateTick(pos, _ cube.Pos, tx *world.Tx) {
 	if _, ok := tx.Liquid(pos); ok {
 		var updated bool
@@ -221,7 +205,6 @@ func (c Campfire) NeighbourUpdateTick(pos, _ cube.Pos, tx *world.Tx) {
 	}
 }
 
-// EntityInside ...
 func (c Campfire) EntityInside(pos cube.Pos, tx *world.Tx, e world.Entity) {
 	if flammable, ok := e.(flammableEntity); ok {
 		if flammable.OnFireDuration() > 0 && c.Extinguished {
@@ -237,7 +220,6 @@ func (c Campfire) EntityInside(pos cube.Pos, tx *world.Tx, e world.Entity) {
 	}
 }
 
-// EncodeNBT ...
 func (c Campfire) EncodeNBT() map[string]any {
 	m := map[string]any{"id": "Campfire"}
 	for i, v := range c.Items {
@@ -250,7 +232,6 @@ func (c Campfire) EncodeNBT() map[string]any {
 	return m
 }
 
-// DecodeNBT ...
 func (c Campfire) DecodeNBT(data map[string]any) any {
 	for i := 0; i < 4; i++ {
 		id := strconv.Itoa(i + 1)
@@ -262,7 +243,6 @@ func (c Campfire) DecodeNBT(data map[string]any) any {
 	return c
 }
 
-// EncodeItem ...
 func (c Campfire) EncodeItem() (name string, meta int16) {
 	switch c.Type {
 	case NormalFire():
@@ -273,7 +253,6 @@ func (c Campfire) EncodeItem() (name string, meta int16) {
 	panic("invalid fire type")
 }
 
-// EncodeBlock ...
 func (c Campfire) EncodeBlock() (name string, properties map[string]any) {
 	switch c.Type {
 	case NormalFire():
@@ -287,7 +266,6 @@ func (c Campfire) EncodeBlock() (name string, properties map[string]any) {
 	}
 }
 
-// allCampfires ...
 func allCampfires() (campfires []world.Block) {
 	for _, d := range cube.Directions() {
 		for _, f := range FireTypes() {

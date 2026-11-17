@@ -9,17 +9,6 @@ import (
 	"github.com/df-mc/goleveldb/leveldb/iterator"
 )
 
-// ColumnIterator iterates over a DB's position/column pairs in key order.
-//
-// When an error is encountered, any call to Next will return false and will
-// yield no position/chunk pairs. The error can be queried by calling the Error
-// method. Calling Release is still necessary.
-//
-// An iterator must be released after use, but it is not necessary to read
-// an iterator until exhaustion.
-// Also, an iterator is not necessarily safe for concurrent use, but it is
-// safe to use multiple iterators concurrently, with each in a dedicated
-// goroutine.
 type ColumnIterator struct {
 	dbIter iterator.Iterator
 	db     *DB
@@ -42,8 +31,6 @@ func newColumnIterator(db *DB, r *IteratorRange) *ColumnIterator {
 	}
 }
 
-// Next moves the iterator to the next key/value pair.
-// It returns false if the iterator is exhausted.
 func (iter *ColumnIterator) Next() bool {
 	if iter.err != nil || !iter.dbIter.Next() {
 		iter.current = nil
@@ -56,9 +43,21 @@ func (iter *ColumnIterator) Next() bool {
 		return iter.Next()
 	}
 	iter.dim = world.Dimension(world.Overworld)
+	id := 0
 	if kLen > 9 {
+		id = int(int32(binary.LittleEndian.Uint32(k[8:12])))
+	}
+	if iter.r != nil && iter.r.Dimension != nil {
+		wanted, _ := world.DimensionID(iter.r.Dimension)
+		if stored, ok := iter.r.Dimension.(interface{ StorageID() int32 }); ok {
+			wanted = int(stored.StorageID())
+		}
+		if wanted != id {
+			return iter.Next()
+		}
+		iter.dim = iter.r.Dimension
+	} else {
 		var ok bool
-		id := int(binary.LittleEndian.Uint32(k[8:12]))
 		if iter.dim, ok = world.DimensionByID(id); !ok {
 			iter.err = fmt.Errorf("unknown dimension id %v", id)
 			return false
@@ -73,8 +72,7 @@ func (iter *ColumnIterator) Next() bool {
 	}
 	key := dbKey{dim: iter.dim, pos: iter.pos}
 	if _, ok := iter.seen[key]; ok {
-		// Already encountered this chunk. This might happen if there are
-		// multiple version keys.
+
 		return iter.Next()
 	}
 	iter.current, iter.err = iter.db.LoadColumn(iter.pos, iter.dim)
@@ -86,48 +84,36 @@ func (iter *ColumnIterator) Next() bool {
 	return true
 }
 
-// Column returns the value of the current position/column pair, or nil if none.
 func (iter *ColumnIterator) Column() *chunk.Column {
 	return iter.current
 }
 
-// Position returns the position of the current position/column pair.
 func (iter *ColumnIterator) Position() world.ChunkPos {
 	return iter.pos
 }
 
-// Dimension returns the dimension of the current position/column pair, or nil
-// if none.
 func (iter *ColumnIterator) Dimension() world.Dimension {
 	return iter.dim
 }
 
-// Release releases associated resources. Release should always success
-// and can be called multiple times without causing error.
 func (iter *ColumnIterator) Release() {
 	iter.dbIter.Release()
 }
 
-// Error returns any accumulated error. Exhausting all the key/value pairs
-// is not considered to be an error.
 func (iter *ColumnIterator) Error() error {
 	return iter.err
 }
 
-// IteratorRange is a range used to limit what columns are accumulated by a
-// ColumnIterator.
 type IteratorRange struct {
-	// Min and Max limit what chunk positions are returned by a ColumnIterator.
-	// A zero value for both Min and Max causes all positions to be within the
-	// range.
 	Min, Max world.ChunkPos
-	// Dimension specifies what world.Dimension chunks should be accumulated
-	// from. If nil, all dimensions will be read from.
+
 	Dimension world.Dimension
 }
 
-// within checks if a position and dimension is within the IteratorRange.
 func (r *IteratorRange) within(pos world.ChunkPos, dim world.Dimension) bool {
+	if r == nil {
+		return true
+	}
 	if dim != r.Dimension && r.Dimension != nil {
 		return false
 	}

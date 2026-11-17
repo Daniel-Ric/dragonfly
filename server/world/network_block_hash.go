@@ -8,14 +8,9 @@ import (
 	"github.com/segmentio/fasthash/fnv1a"
 )
 
-// networkBlockHash produces the canonical "network block hash" for a (name, properties) block state.
-// This hash is used for mapping network palette entries back to runtime IDs.
-//
-// The scratch slice is used to reduce allocations. The returned slice should be passed back in on subsequent calls to
-// reuse the same backing array.
 func networkBlockHash(name string, properties map[string]any, scratch []byte) (uint32, []byte) {
 	if name == "minecraft:unknown" {
-		return 0xfffffffe, scratch // -2
+		return 0xfffffffe, scratch
 	}
 
 	keys := make([]string, 0, len(properties))
@@ -30,30 +25,30 @@ func networkBlockHash(name string, properties map[string]any, scratch []byte) (u
 		data = append(data, []byte(str)...)
 	}
 
-	data = append(data, 10) // compound
+	data = append(data, 10)
 	data = append(data, 0)
 	data = append(data, 0)
 
-	data = append(data, 8) // string
+	data = append(data, 8)
 	writeString("name")
 	writeString(name)
 
-	data = append(data, 10) // compound
+	data = append(data, 10)
 	writeString("states")
 	for _, k := range keys {
 		v := properties[k]
 		switch v := v.(type) {
 		case string:
-			data = append(data, 8) // string
+			data = append(data, 8)
 			writeString(k)
 			writeString(v)
 
 		case uint8:
-			data = append(data, 1) // tagByte
+			data = append(data, 1)
 			writeString(k)
 			data = append(data, byte(v))
 		case int8:
-			data = append(data, 1) // tagByte
+			data = append(data, 1)
 			writeString(k)
 			data = append(data, byte(v))
 		case bool:
@@ -61,33 +56,33 @@ func networkBlockHash(name string, properties map[string]any, scratch []byte) (u
 			if v {
 				b = 1
 			}
-			data = append(data, 1) // tagByte
+			data = append(data, 1)
 			writeString(k)
 			data = append(data, byte(b))
 
 		case uint16:
-			data = append(data, 2) // tagInt16
+			data = append(data, 2)
 			writeString(k)
 			data = binary.LittleEndian.AppendUint16(data, uint16(v))
 		case int16:
-			data = append(data, 2) // tagInt16
+			data = append(data, 2)
 			writeString(k)
 			data = binary.LittleEndian.AppendUint16(data, uint16(v))
 
 		case uint32:
-			data = append(data, 3) // tagInt32
+			data = append(data, 3)
 			writeString(k)
 			data = binary.LittleEndian.AppendUint32(data, uint32(v))
 		case int32:
-			data = append(data, 3) // tagInt32
+			data = append(data, 3)
 			writeString(k)
 			data = binary.LittleEndian.AppendUint32(data, uint32(v))
 		default:
 			panic(fmt.Sprintf("unhandled nbt type: %T", v))
 		}
 	}
-	data = append(data, 0) // end
-	data = append(data, 0) // end
+	data = append(data, 0)
+	data = append(data, 0)
 
 	return fnv1a.HashBytes32(data), data
 }

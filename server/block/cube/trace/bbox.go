@@ -6,32 +6,24 @@ import (
 	"math"
 )
 
-// BBoxResult is the result of a basic ray trace collision with a bounding box.
 type BBoxResult struct {
 	bb   cube.BBox
 	pos  mgl64.Vec3
 	face cube.Face
 }
 
-// BBox ...
 func (r BBoxResult) BBox() cube.BBox {
 	return r.bb
 }
 
-// Position ...
 func (r BBoxResult) Position() mgl64.Vec3 {
 	return r.pos
 }
 
-// Face ...
 func (r BBoxResult) Face() cube.Face {
 	return r.face
 }
 
-// BBoxIntercept performs a ray trace and calculates the point on the BBox's edge nearest to the start position that the ray trace
-// collided with.
-// BBoxIntercept returns a BBoxResult with the colliding vector closest to the start position, if no colliding point was found,
-// a zero BBoxResult is returned and ok is false.
 func BBoxIntercept(bb cube.BBox, start, end mgl64.Vec3) (result BBoxResult, ok bool) {
 	min, max := bb.Min(), bb.Max()
 	v1 := vec3OnLineWithX(start, end, min[0])
@@ -99,9 +91,6 @@ func BBoxIntercept(bb cube.BBox, start, end mgl64.Vec3) (result BBoxResult, ok b
 	return BBoxResult{bb: bb, pos: *vec, face: f}, true
 }
 
-// BBoxIntersects checks if the line segment from start to end intersects the BBox.
-// Unlike BBoxIntercept, it only reports whether an intersection exists and does not
-// calculate the closest hit position or face.
 func BBoxIntersects(bb cube.BBox, start, end mgl64.Vec3) bool {
 	min, max := bb.Min(), bb.Max()
 	dir := end.Sub(start)
@@ -134,8 +123,6 @@ func BBoxIntersects(bb cube.BBox, start, end mgl64.Vec3) bool {
 	return true
 }
 
-// vec3OnLineWithX returns an mgl64.Vec3 on the line between mgl64.Vec3 a and b with an X value passed. If no such vec3
-// could be found, the bool returned is false.
 func vec3OnLineWithX(a, b mgl64.Vec3, x float64) *mgl64.Vec3 {
 	if mgl64.FloatEqual(b[0], a[0]) {
 		return nil
@@ -149,8 +136,6 @@ func vec3OnLineWithX(a, b mgl64.Vec3, x float64) *mgl64.Vec3 {
 	return &mgl64.Vec3{x, a[1] + (b[1]-a[1])*f, a[2] + (b[2]-a[2])*f}
 }
 
-// vec3OnLineWithY returns an mgl64.Vec3 on the line between mgl64.Vec3 a and b with a Y value passed. If no such vec3
-// could be found, the bool returned is false.
 func vec3OnLineWithY(a, b mgl64.Vec3, y float64) *mgl64.Vec3 {
 	if mgl64.FloatEqual(a[1], b[1]) {
 		return nil
@@ -164,8 +149,6 @@ func vec3OnLineWithY(a, b mgl64.Vec3, y float64) *mgl64.Vec3 {
 	return &mgl64.Vec3{a[0] + (b[0]-a[0])*f, y, a[2] + (b[2]-a[2])*f}
 }
 
-// vec3OnLineWithZ returns an mgl64.Vec3 on the line between mgl64.Vec3 a and b with a Z value passed. If no such vec3
-// could be found, the bool returned is false.
 func vec3OnLineWithZ(a, b mgl64.Vec3, z float64) *mgl64.Vec3 {
 	if mgl64.FloatEqual(a[2], b[2]) {
 		return nil

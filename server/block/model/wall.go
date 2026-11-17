@@ -5,21 +5,18 @@ import (
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-// Wall is a model used by all wall types.
 type Wall struct {
-	// NorthConnection is the height of the connection for the north direction.
 	NorthConnection float64
-	// EastConnection is the height of the connection for the east direction.
+
 	EastConnection float64
-	// SouthConnection is the height of the connection for the south direction.
+
 	SouthConnection float64
-	// WestConnection is the height of the connection for the west direction.
+
 	WestConnection float64
-	// Post is if the wall is the full height of a block or not.
+
 	Post bool
 }
 
-// BBox ...
 func (w Wall) BBox(cube.Pos, world.BlockSource) []cube.BBox {
 	postHeight := 0.8125
 	if w.Post {
@@ -41,7 +38,6 @@ func (w Wall) BBox(cube.Pos, world.BlockSource) []cube.BBox {
 	return boxes
 }
 
-// FaceSolid returns true if the face is in the Y axis.
 func (w Wall) FaceSolid(_ cube.Pos, face cube.Face, _ world.BlockSource) bool {
 	return face.Axis() == cube.Y
 }

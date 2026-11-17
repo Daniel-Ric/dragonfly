@@ -20,8 +20,6 @@ func (b endCrystalBehaviour) Apply(data *world.EntityData) {
 	data.Data = b
 }
 
-// Tick continuously generates fire at the End crystal's position while in the
-// End, if the block at that position is air and the block below it is not air.
 func (endCrystalBehaviour) Tick(e *Ent, tx *world.Tx) *Movement {
 	if tx.World().Dimension() == world.End {
 		pos := cube.PosFromVec3(e.Position())
@@ -36,8 +34,6 @@ func (endCrystalBehaviour) Tick(e *Ent, tx *world.Tx) *Movement {
 	return nil
 }
 
-// Explode makes the End crystal explode itself when hit by another explosion,
-// causing a chain reaction.
 func (b endCrystalBehaviour) Explode(e *Ent, _ world.ExplosionSource, impact float64) {
 	if impact <= 0 {
 		return
@@ -45,8 +41,6 @@ func (b endCrystalBehaviour) Explode(e *Ent, _ world.ExplosionSource, impact flo
 	explodeEndCrystal(e, b.explosionSize)
 }
 
-// Hurt makes the End crystal explode when damaged by any source, even by
-// damage that deals no health. Void damage removes it without an explosion.
 func (b endCrystalBehaviour) Hurt(e *Ent, damage float64, src world.DamageSource) (float64, bool) {
 	damage = max(damage, 0)
 	if _, ok := src.(VoidDamageSource); ok {
@@ -69,8 +63,6 @@ func (b endCrystalBehaviour) BeamTarget() (cube.Pos, bool) {
 	return b.beamTarget, b.hasBeamTarget
 }
 
-// explodeEndCrystal closes the End crystal and creates a non-incendiary
-// explosion at its base, if the crystal was not closed yet.
 func explodeEndCrystal(e *Ent, explosionSize float64) {
 	if _, ok := e.H().Entity(e.tx); !ok {
 		return

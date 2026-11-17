@@ -6,7 +6,6 @@ import (
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-// init registers all biomes that can be used in a world.World.
 func init() {
 	world.RegisterBiome(BadlandsPlateau{})
 	world.RegisterBiome(Badlands{})
@@ -101,7 +100,5 @@ func init() {
 	world_finaliseBiomeRegistry()
 }
 
-// noinspection ALL
-//
 //go:linkname world_finaliseBiomeRegistry github.com/df-mc/dragonfly/server/world.finaliseBiomeRegistry
 func world_finaliseBiomeRegistry()

@@ -12,11 +12,8 @@ import (
 	"unicode/utf8"
 )
 
-// BlockActorDataHandler handles an incoming BlockActorData packet from the client, sent for some block entities like
-// signs when they are edited.
 type BlockActorDataHandler struct{}
 
-// Handle ...
 func (b BlockActorDataHandler) Handle(p packet.Packet, s *Session, tx *world.Tx, c Controllable) error {
 	pk := p.(*packet.BlockActorData)
 	if id, ok := pk.NBTData["id"]; ok {
@@ -32,7 +29,6 @@ func (b BlockActorDataHandler) Handle(p packet.Packet, s *Session, tx *world.Tx,
 	return fmt.Errorf("block actor data without 'id' tag: %v", pk.NBTData)
 }
 
-// handleSign handles the BlockActorData packet sent when editing a sign.
 func (b BlockActorDataHandler) handleSign(pk *packet.BlockActorData, pos cube.Pos, s *Session, tx *world.Tx, co Controllable) error {
 	if _, ok := tx.Block(pos).(block.Sign); !ok {
 		s.conf.Log.Debug("no sign at position of sign block actor data", "pos", pos.String())
@@ -53,7 +49,6 @@ func (b BlockActorDataHandler) handleSign(pk *packet.BlockActorData, pos cube.Po
 	return nil
 }
 
-// textFromNBTData attempts to retrieve the text from the NBT data of specific sign from the BlockActorData packet.
 func (b BlockActorDataHandler) textFromNBTData(data map[string]any, frontSide bool) (string, error) {
 	var sideData map[string]any
 	var side string
@@ -81,7 +76,6 @@ func (b BlockActorDataHandler) textFromNBTData(data map[string]any, frontSide bo
 		return "", fmt.Errorf("sign block actor data 'Text' tag was not a string for side %s: %#v", side, pkText)
 	}
 
-	// Verify that the text was valid. It must be valid UTF8 and not more than 100 characters long.
 	text = strings.TrimRight(text, "\n")
 	if len(text) > 256 {
 		return "", fmt.Errorf("sign block actor data text was longer than 256 characters for side %s", side)
@@ -92,8 +86,6 @@ func (b BlockActorDataHandler) textFromNBTData(data map[string]any, frontSide bo
 	return text, nil
 }
 
-// canReach checks if a player can reach a position with its current range. The range depends on if the player
-// is either survival or creative mode.
 func canReach(c Controllable, pos mgl64.Vec3) bool {
 	const (
 		creativeRange = 14.0

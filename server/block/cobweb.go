@@ -6,17 +6,13 @@ import (
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-// Cobweb is a non-solid block that drastically slows entities passing through it. It is broken
-// quickly with a sword or shears and drops string when broken without silk touch.
 type Cobweb struct {
 	empty
 	transparent
 }
 
-// Cobweb is implemented because the item package needs to identify this block but cannot implement the block package.
 func (Cobweb) Cobweb() {}
 
-// EntityInside slows the entity's velocity and resets its fall distance while it is inside the cobweb.
 func (Cobweb) EntityInside(_ cube.Pos, _ *world.Tx, e world.Entity) {
 	if fallEntity, ok := e.(fallDistanceEntity); ok {
 		fallEntity.ResetFallDistance()
@@ -30,7 +26,6 @@ func (Cobweb) EntityInside(_ cube.Pos, _ *world.Tx, e world.Entity) {
 	}
 }
 
-// BreakInfo ...
 func (c Cobweb) BreakInfo() BreakInfo {
 	return newBreakInfo(
 		4,
@@ -50,17 +45,14 @@ func (c Cobweb) BreakInfo() BreakInfo {
 	)
 }
 
-// HasLiquidDrops ...
 func (Cobweb) HasLiquidDrops() bool {
 	return true
 }
 
-// EncodeItem ...
 func (Cobweb) EncodeItem() (name string, meta int16) {
 	return "minecraft:web", 0
 }
 
-// EncodeBlock ...
 func (Cobweb) EncodeBlock() (string, map[string]any) {
 	return "minecraft:web", nil
 }

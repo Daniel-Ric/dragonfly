@@ -27,23 +27,17 @@ import (
 	"github.com/sandertv/gophertunnel/minecraft"
 )
 
-// Listener is a source for connections that may be listened on by a Server using Server.listen. Proxies can use this to
-// provide players from a different source.
 type Listener interface {
-	// Accept blocks until the next connection is established and returns it. An error is returned if the Listener was
-	// closed using Close.
 	Accept() (session.Conn, error)
-	// Disconnect disconnects a connection from the Listener with a reason.
+
 	Disconnect(conn session.Conn, reason string) error
 	io.Closer
 }
 
-// importPrivateKey reads a PEM file containing a P-384 [ecdsa.PrivateKey] and
-// returns it for use by the NetherNet listener.
 func importPrivateKey(path string) (*ecdsa.PrivateKey, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err // already wrapped in os.PathError
+		return nil, err
 	}
 	block, _ := pem.Decode(b)
 	if block == nil {
@@ -75,7 +69,6 @@ func importPrivateKey(path string) (*ecdsa.PrivateKey, error) {
 	return key, nil
 }
 
-// exportPrivateKey writes a PEM file containing the [ecdsa.PrivateKey].
 func exportPrivateKey(path string, key *ecdsa.PrivateKey) error {
 	keyBytes, err := x509.MarshalECPrivateKey(key)
 	if err != nil {
@@ -104,9 +97,6 @@ func exportPrivateKey(path string, key *ecdsa.PrivateKey) error {
 	return nil
 }
 
-// netherNetKey returns the private key identifying the NetherNet listener, imported from path
-// if it exists and generated otherwise. Generated keys are persisted to path so that the server
-// identity survives restarts; an empty path yields an unsaved temporary key.
 func netherNetKey(path string, log *slog.Logger) (*ecdsa.PrivateKey, error) {
 	if path == "" {
 		key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
@@ -122,8 +112,7 @@ func netherNetKey(path string, log *slog.Logger) (*ecdsa.PrivateKey, error) {
 		if err != nil {
 			return nil, fmt.Errorf("generate key: %w", err)
 		}
-		// Save the generated key so that players are not prompted to trust a
-		// new server identity after every restart.
+
 		if err := exportPrivateKey(path, key); err != nil {
 			return nil, fmt.Errorf("export private key: %w", err)
 		}
@@ -134,19 +123,6 @@ func netherNetKey(path string, log *slog.Logger) (*ecdsa.PrivateKey, error) {
 	return key, nil
 }
 
-// rakNetListenerFunc returns a Listener accepting RakNet connections on
-// UserConfig.Network.Address. It is the default transport of UserConfig.Config.
-func (uc UserConfig) rakNetListenerFunc(conf Config) (Listener, error) {
-	l, err := listenerConfig(conf).Listen("raknet", uc.Network.Address)
-	if err != nil {
-		return nil, fmt.Errorf("create RakNet listener: %w", err)
-	}
-	conf.Log.Info("RakNet listener running.", "addr", l.Addr())
-	return listener{Listener: l}, nil
-}
-
-// netherNetListenerFunc returns a Listener accepting NetherNet connections,
-// configured from UserConfig.Network.NetherNet.
 func (uc UserConfig) netherNetListenerFunc(conf Config) (Listener, error) {
 	nn := uc.Network.NetherNet
 	address := nn.Address
@@ -164,9 +140,6 @@ func (uc UserConfig) netherNetListenerFunc(conf Config) (Listener, error) {
 	return NetherNetConfig{Address: address, Key: key, Domain: nn.Domain, UDPPorts: r}.Listener(conf)
 }
 
-// ListenNetwork returns a Listener accepting connections for conf over any
-// [minecraft.Network] at address, for transports beyond the built-in RakNet and
-// NetherNet ones. Use it from a Config.Listeners function.
 func ListenNetwork(conf Config, network minecraft.Network, address string) (Listener, error) {
 	l, err := listenerConfig(conf).ListenNetwork(network, address)
 	if err != nil {
@@ -175,45 +148,20 @@ func ListenNetwork(conf Config, network minecraft.Network, address string) (List
 	return listener{Listener: l}, nil
 }
 
-// NetherNetConfig may be used to create a NetherNet Listener for a Server, accepting
-// connections negotiated over a plaintext HTTP signaling endpoint. Its Listener method
-// matches the Config.Listeners function signature.
-//
-// Clients joining by address request '/v1/join' over HTTPS before plain HTTP, on the
-// server port and, for port 19132, also on 443 and 80, then join over RakNet if nothing
-// answers within a few seconds (see the go-nethernet endpoint package). So terminate
-// HTTPS with a trusted certificate on one of those ports to avoid the trust prompt, keep
-// RakNet listening while clients may fall back to it, and make sure every probed port
-// answers or refuses quickly: one that silently drops packets delays every join.
 type NetherNetConfig struct {
-	// Address is the TCP address the HTTP signaling endpoint is served on. HTTPS should
-	// be terminated by a reverse proxy.
 	Address string
-	// Key identifies the listener to players connecting over plain HTTP. If nil, a
-	// temporary key is generated, causing clients using Trust On First Use (TOFU) to
-	// treat every server restart as a new identity.
+
 	Key *ecdsa.PrivateKey
-	// Domain is the domain that may be shown in the trust prompt to players connecting
-	// over plain HTTP. If empty, "self" is used.
+
 	Domain string
-	// HTTPServer optionally configures the server used to serve the signaling endpoint.
-	// Its Handler is set by Listener; TLSConfig is ignored because the endpoint is served
-	// as plaintext HTTP with HTTPS terminated by a reverse proxy. All other fields may be
-	// set freely. If nil, a server with 5s/10s/30s read-header/read/idle timeouts is used.
+
 	HTTPServer *http.Server
-	// Credentials optionally supplies ICE (STUN/TURN) servers to the signaling handler.
-	// It is required for servers behind NAT or a tunnel, where the reachable game path
-	// cannot be established from host candidates alone; the HTTP endpoint only carries
-	// signaling. If nil, no STUN/TURN servers are advertised and only host candidates
-	// are gathered.
+
 	Credentials func(ctx context.Context) (*nethernet.Credentials, error)
-	// UDPPorts is the UDP port range used for player connections. See PortRange
-	// for how single ports and zero bounds behave.
+
 	UDPPorts PortRange
 }
 
-// parsePortRange parses "port" or "min-max" as a PortRange. An empty string
-// yields the zero PortRange.
 func parsePortRange(s string) (PortRange, error) {
 	if s == "" {
 		return PortRange{}, nil
@@ -243,25 +191,16 @@ func parsePortRange(s string) (PortRange, error) {
 	return PortRange{Min: uint16(minimum), Max: uint16(maximum)}, nil
 }
 
-// PortRange is an inclusive UDP port range. A single port (Min == Max) is shared
-// by all connections through a UDP mux; a wider range can run out of ports under
-// load. Zero bounds need no validation: pion/ice's candidate gatherer leaves port
-// selection to the operating system when both are zero, and substitutes 1024 for a
-// zero Min.
 type PortRange struct {
 	Min, Max uint16
 }
 
-// closeFuncs assembles all Close() functions to be called later.
 type closeFuncs []func() error
 
-// deferClose enqueues f to be called later on Close.
 func (c *closeFuncs) deferClose(f func() error) {
 	*c = append(*c, f)
 }
 
-// Close calls all functions registered in c and returns
-// all errors combined into one error using [errors.Join].
 func (c *closeFuncs) Close() (err error) {
 	for _, f := range *c {
 		if f == nil {
@@ -274,7 +213,6 @@ func (c *closeFuncs) Close() (err error) {
 	return err
 }
 
-// Listener returns a Listener accepting NetherNet connections signaled over HTTP.
 func (nc NetherNetConfig) Listener(conf Config) (Listener, error) {
 	log := conf.Log.With("net origin", "nethernet")
 	if nc.Key == nil {
@@ -323,9 +261,7 @@ func (nc NetherNetConfig) Listener(conf Config) (Listener, error) {
 		_ = deferred.Close()
 		return nil, fmt.Errorf("listen NetherNet HTTP: %w", err)
 	}
-	// Once httpServer.Serve takes ownership of tcp below, closing httpServer is
-	// what closes tcp: closing tcp itself as well would race Serve releasing it
-	// and report a spurious net.ErrClosed on an otherwise clean shutdown.
+
 	var serving bool
 	deferred.deferClose(func() error {
 		if serving {
@@ -358,8 +294,6 @@ func (nc NetherNetConfig) Listener(conf Config) (Listener, error) {
 	return listener{Listener: l, close: deferred.Close}, nil
 }
 
-// logHTTPRequests logs signaling requests at debug level before passing them to next. The
-// endpoint is publicly reachable, so anything louder would let pings and scanners spam the log.
 func logHTTPRequests(log *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		log.Debug("NetherNet HTTP request.", "method", r.Method, "path", r.URL.Path, "raddr", r.RemoteAddr)
@@ -383,15 +317,11 @@ func listenerConfig(conf Config) minecraft.ListenConfig {
 	return cfg
 }
 
-// listener is a Listener implementation that wraps around a minecraft.Listener so that it can be listened on by
-// Server.
 type listener struct {
 	*minecraft.Listener
-	close func() error // stops the sidecar HTTP signaling server, if any
+	close func() error
 }
 
-// Accept blocks until the next connection is established and returns it. An error is returned if the Listener was
-// closed using Close.
 func (l listener) Accept() (session.Conn, error) {
 	conn, err := l.Listener.Accept()
 	if err != nil {
@@ -400,12 +330,10 @@ func (l listener) Accept() (session.Conn, error) {
 	return conn.(session.Conn), err
 }
 
-// Disconnect disconnects a connection from the Listener with a reason.
 func (l listener) Disconnect(conn session.Conn, reason string) error {
 	return l.Listener.Disconnect(conn.(*minecraft.Conn), reason)
 }
 
-// Close closes the Minecraft listener and any sidecar listener it depends on.
 func (l listener) Close() error {
 	err := l.Listener.Close()
 	if l.close != nil {

@@ -1,14 +1,12 @@
 package chunk
 
 var (
-	// SkyLight holds a light implementation that can be used for propagating sky light through a sub chunk.
 	SkyLight skyLight
-	// BlockLight holds a light implementation that can be used for propagating block light through a sub chunk.
+
 	BlockLight blockLight
 )
 
 type (
-	// light is a type that can be used to set and retrieve light of a specific type in a sub chunk.
 	light interface {
 		light(sub *SubChunk, x, y, z uint8) uint8
 		setLight(sub *SubChunk, x, y, z, v uint8)

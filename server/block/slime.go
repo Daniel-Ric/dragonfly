@@ -5,14 +5,11 @@ import (
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-// Slime is a storage block equivalent to nine slimeballs. It has both sticky and bouncy properties,
-// making it useful in conjunction with pistons to move both blocks and entities.
 type Slime struct {
 	solid
 	transparent
 }
 
-// EntityLand ...
 func (Slime) EntityLand(_ cube.Pos, _ *world.Tx, e world.Entity, distance *float64) {
 	if _, ok := e.(fallDistanceEntity); ok {
 		*distance = 0
@@ -29,22 +26,18 @@ func (Slime) EntityLand(_ cube.Pos, _ *world.Tx, e world.Entity, distance *float
 	}
 }
 
-// Friction ...
 func (Slime) Friction() float64 {
 	return 0.8
 }
 
-// BreakInfo ...
 func (s Slime) BreakInfo() BreakInfo {
 	return newBreakInfo(0, alwaysHarvestable, nothingEffective, oneOf(s))
 }
 
-// EncodeItem ...
 func (Slime) EncodeItem() (name string, meta int16) {
 	return "minecraft:slime", 0
 }
 
-// EncodeBlock ...
 func (Slime) EncodeBlock() (string, map[string]any) {
 	return "minecraft:slime", nil
 }

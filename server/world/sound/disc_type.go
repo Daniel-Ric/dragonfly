@@ -5,117 +5,94 @@ import (
 	"golang.org/x/text/language"
 )
 
-// DiscType represents the type of music disc. Typically, Minecraft has a total of 15 music discs.
 type DiscType struct {
 	disc
 }
 
-// Disc13 returns the music disc "13".
 func Disc13() DiscType {
 	return DiscType{0}
 }
 
-// DiscCat returns the music disc "cat".
 func DiscCat() DiscType {
 	return DiscType{1}
 }
 
-// DiscBlocks returns the music disc "blocks".
 func DiscBlocks() DiscType {
 	return DiscType{2}
 }
 
-// DiscChirp returns the music disc "chirp".
 func DiscChirp() DiscType {
 	return DiscType{3}
 }
 
-// DiscFar returns the music disc "far".
 func DiscFar() DiscType {
 	return DiscType{4}
 }
 
-// DiscMall returns the music disc "mall".
 func DiscMall() DiscType {
 	return DiscType{5}
 }
 
-// DiscMellohi returns the music disc "mellohi".
 func DiscMellohi() DiscType {
 	return DiscType{6}
 }
 
-// DiscStal returns the music disc "stal".
 func DiscStal() DiscType {
 	return DiscType{7}
 }
 
-// DiscStrad returns the music disc "strad".
 func DiscStrad() DiscType {
 	return DiscType{8}
 }
 
-// DiscWard returns the music disc "ward".
 func DiscWard() DiscType {
 	return DiscType{9}
 }
 
-// Disc11 returns the music disc "11".
 func Disc11() DiscType {
 	return DiscType{10}
 }
 
-// DiscWait returns the music disc "wait".
 func DiscWait() DiscType {
 	return DiscType{11}
 }
 
-// DiscOtherside returns the music disc "otherside".
 func DiscOtherside() DiscType {
 	return DiscType{12}
 }
 
-// DiscPigstep returns the music disc "Pigstep".
 func DiscPigstep() DiscType {
 	return DiscType{13}
 }
 
-// Disc5 returns the music disc "5".
 func Disc5() DiscType {
 	return DiscType{14}
 }
 
-// DiscRelic returns the music disc "Relic".
 func DiscRelic() DiscType {
 	return DiscType{15}
 }
 
-// DiscCreator returns the music disc "Creator".
 func DiscCreator() DiscType {
 	return DiscType{16}
 }
 
-// DiscCreatorMusicBox returns the music disc "Creator (Music Box)".
 func DiscCreatorMusicBox() DiscType {
 	return DiscType{17}
 }
 
-// DiscPrecipice returns the music disc "Precipice".
 func DiscPrecipice() DiscType {
 	return DiscType{18}
 }
 
-// DiscTears returns the music disc "Tears".
 func DiscTears() DiscType {
 	return DiscType{19}
 }
 
-// DiscLavaChicken returns the music disc "Lava Chicken".
 func DiscLavaChicken() DiscType {
 	return DiscType{20}
 }
 
-// MusicDiscs returns a list of all existing music discs.
 func MusicDiscs() []DiscType {
 	return []DiscType{
 		Disc13(), DiscCat(), DiscBlocks(), DiscChirp(), DiscFar(), DiscMall(), DiscMellohi(), DiscStal(),
@@ -124,15 +101,12 @@ func MusicDiscs() []DiscType {
 	}
 }
 
-// disc is the underlying value of a DiscType struct.
 type disc uint8
 
-// Uint8 converts the disc to an integer that uniquely identifies its type.
 func (d disc) Uint8() uint8 {
 	return uint8(d)
 }
 
-// String ...
 func (d disc) String() string {
 	switch d {
 	case 0:
@@ -181,7 +155,6 @@ func (d disc) String() string {
 	panic("unknown record type")
 }
 
-// DisplayName ...
 func (d disc) DisplayName() string {
 	switch d {
 	case 17:
@@ -195,7 +168,6 @@ func (d disc) DisplayName() string {
 	return d.String()
 }
 
-// Author ...
 func (d disc) Author() string {
 	if d <= 11 {
 		return "C418"

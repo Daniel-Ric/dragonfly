@@ -8,19 +8,12 @@ import (
 	"time"
 )
 
-// NewItem creates a new item entity using the item stack passed. The item
-// entity will be positioned at the position passed. If the stack's count
-// exceeds its max count, the count of the stack will be changed to the
-// maximum.
 func NewItem(opts world.EntitySpawnOpts, i item.Stack) *world.EntityHandle {
 	conf := itemConf
 	conf.Item = i
 	return opts.New(ItemType, conf)
 }
 
-// NewItemPickupDelay creates a new item entity containing item stack i. A
-// delay may be specified which defines for how long the item stack cannot be
-// picked up from the ground.
 func NewItemPickupDelay(opts world.EntitySpawnOpts, i item.Stack, delay time.Duration) *world.EntityHandle {
 	conf := itemConf
 	conf.Item = i
@@ -33,7 +26,6 @@ var itemConf = ItemBehaviourConfig{
 	Drag:    0.02,
 }
 
-// ItemType is a world.EntityType implementation for Item.
 var ItemType itemType
 
 type itemType struct{}

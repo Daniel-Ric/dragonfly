@@ -8,14 +8,9 @@ import (
 )
 
 var (
-	// maxVanillaBiomeID is the highest ID used by vanilla biomes.
 	maxVanillaBiomeID int
 )
 
-// finaliseBiomeRegistry is called after all vanilla biomes have been registered.
-// It sets maxVanillaBiomeID to the highest ID found among them.
-// noinspection GoUnusedFunction
-//
 //lint:ignore U1000 Function is used through compiler directives.
 func finaliseBiomeRegistry() {
 	for _, b := range biomes {
@@ -26,7 +21,6 @@ func finaliseBiomeRegistry() {
 	}
 }
 
-// BiomeDefinitions returns the list of biome definitions along with the associated StringList.
 func BiomeDefinitions() ([]protocol.BiomeDefinition, []string) {
 	var (
 		internedStrings     []string

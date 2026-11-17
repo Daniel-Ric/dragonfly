@@ -7,19 +7,16 @@ import (
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-// Oxidisable is a block that can naturally oxidise over time, such as copper.
 type Oxidisable interface {
 	world.Block
-	// CanOxidate returns whether the block can oxidate, i.e. if it's not waxed.
+
 	CanOxidate() bool
-	// OxidationLevel returns the currently level of oxidation of the block.
+
 	OxidationLevel() OxidationType
-	// WithOxidationLevel returns the oxidizable block with the oxidation level passed.
+
 	WithOxidationLevel(OxidationType) Oxidisable
 }
 
-// attemptOxidation attempts to oxidise the block at the position passed. The details for this logic is
-// described on the Minecraft Wiki: https://minecraft.wiki/w/Oxidation.
 func attemptOxidation(pos cube.Pos, tx *world.Tx, r *rand.Rand, o Oxidisable) {
 	level := o.OxidationLevel()
 	if level == OxidisedOxidation() || !o.CanOxidate() {
@@ -67,7 +64,6 @@ func attemptOxidation(pos cube.Pos, tx *world.Tx, r *rand.Rand, o Oxidisable) {
 	}
 }
 
-// copperBlockName returns the name of a copper block with the given oxidation and waxed status.
 func copperBlockName(blockName string, oxidation OxidationType, waxed bool) string {
 	name := blockName
 	if oxidation != UnoxidisedOxidation() {

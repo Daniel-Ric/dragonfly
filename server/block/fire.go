@@ -1,7 +1,5 @@
 package block
 
-//lint:file-ignore ST1022 Exported variables in this package have compiler directives. These variables are not otherwise exposed to users.
-
 import (
 	"math/rand/v2"
 	"time"
@@ -13,29 +11,23 @@ import (
 	"github.com/df-mc/dragonfly/server/world/portal"
 )
 
-// Fire is a non-solid block that can spread to nearby flammable blocks.
 type Fire struct {
 	replaceable
 	transparent
 	empty
 
-	// Type is the type of fire.
 	Type FireType
-	// Age affects how fire extinguishes. Newly placed fire starts at 0 and the value has a 1/3 chance of incrementing
-	// each block tick.
+
 	Age int
-	// Connections holds the sides of the fire that burn on the block on
-	// that side. Soul fire and fire burning on the ground never have any.
+
 	Connections FireConnections
 }
 
-// flammableBlock returns true if a block is flammable.
 func flammableBlock(block world.Block) bool {
 	flammable, ok := block.(Flammable)
 	return ok && flammable.FlammabilityInfo().Encouragement > 0
 }
 
-// neighboursFlammable returns true if one a block adjacent to the passed position is flammable.
 func neighboursFlammable(pos cube.Pos, tx *world.Tx) bool {
 	for _, i := range cube.Faces() {
 		if flammableBlock(tx.Block(pos.Side(i))) {
@@ -45,10 +37,9 @@ func neighboursFlammable(pos cube.Pos, tx *world.Tx) bool {
 	return false
 }
 
-// infinitelyBurning returns true if fire can infinitely burn at the specified position.
 func infinitelyBurning(pos cube.Pos, tx *world.Tx) bool {
 	switch block := tx.Block(pos.Side(cube.FaceDown)).(type) {
-	// TODO: Magma Block
+
 	case Netherrack:
 		return true
 	case Bedrock:
@@ -57,7 +48,6 @@ func infinitelyBurning(pos cube.Pos, tx *world.Tx) bool {
 	return false
 }
 
-// burn attempts to burn a block.
 func (f Fire) burn(from, to cube.Pos, tx *world.Tx, r *rand.Rand, chanceBound int) {
 	if flammable, ok := tx.Block(to).(Flammable); ok && r.IntN(chanceBound) < flammable.FlammabilityInfo().Flammability {
 		if t, ok := flammable.(TNT); ok {
@@ -72,7 +62,6 @@ func (f Fire) burn(from, to cube.Pos, tx *world.Tx, r *rand.Rand, chanceBound in
 	}
 }
 
-// rainingAround checks if it is raining either at the cube.Pos passed or at any of its horizontal neighbours.
 func rainingAround(pos cube.Pos, tx *world.Tx) bool {
 	raining := tx.RainingAt(pos)
 	for _, face := range cube.HorizontalFaces() {
@@ -84,14 +73,13 @@ func rainingAround(pos cube.Pos, tx *world.Tx) bool {
 	return raining
 }
 
-// tick ...
 func (f Fire) tick(pos cube.Pos, tx *world.Tx, r *rand.Rand) {
 	if f.Type == SoulFire() {
 		return
 	}
 	infinitelyBurns := infinitelyBurning(pos, tx)
 	if !infinitelyBurns && (20+f.Age*3) > r.IntN(100) && rainingAround(pos, tx) {
-		// Fire is extinguished by the rain.
+
 		tx.SetBlock(pos, nil, nil)
 		return
 	}
@@ -175,8 +163,6 @@ func (f Fire) tick(pos cube.Pos, tx *world.Tx, r *rand.Rand) {
 	}
 }
 
-// spread attempts to spread fire from a cube.Pos to another. If the block burn or fire spreading events are cancelled,
-// this might end up not happening.
 func (f Fire) spread(from, to cube.Pos, tx *world.Tx, r *rand.Rand) {
 	if _, air := tx.Block(to).(Air); !air {
 		ctx := tx.Event()
@@ -197,7 +183,6 @@ func (f Fire) spread(from, to cube.Pos, tx *world.Tx, r *rand.Rand) {
 	tx.ScheduleBlockUpdate(to, spread, time.Duration(30+r.IntN(10))*time.Second/20)
 }
 
-// EntityInside ...
 func (f Fire) EntityInside(_ cube.Pos, _ *world.Tx, e world.Entity) {
 	if flammable, ok := e.(flammableEntity); ok {
 		if l, ok := e.(livingEntity); ok {
@@ -209,17 +194,14 @@ func (f Fire) EntityInside(_ cube.Pos, _ *world.Tx, e world.Entity) {
 	}
 }
 
-// ScheduledTick ...
 func (f Fire) ScheduledTick(pos cube.Pos, tx *world.Tx, r *rand.Rand) {
 	f.tick(pos, tx, r)
 }
 
-// RandomTick ...
 func (f Fire) RandomTick(pos cube.Pos, tx *world.Tx, r *rand.Rand) {
 	f.tick(pos, tx, r)
 }
 
-// NeighbourUpdateTick ...
 func (f Fire) NeighbourUpdateTick(pos, changedNeighbour cube.Pos, tx *world.Tx) {
 	below := tx.Block(pos.Side(cube.FaceDown))
 	if diffuser, ok := below.(LightDiffuser); (ok && diffuser.LightDiffusionLevel() != 15) && (!neighboursFlammable(pos, tx) || f.Type == SoulFire()) {
@@ -245,27 +227,22 @@ func (f Fire) NeighbourUpdateTick(pos, changedNeighbour cube.Pos, tx *world.Tx) 
 	if updated.Type != f.Type {
 		tx.SetBlock(pos, updated, nil)
 	} else if updated.Connections != f.Connections {
-		// Only the look of the fire changes, which its neighbours do not
-		// depend on. Scheduled ticks match the full block state, so the tick
-		// pending for the old connections would never run and is replaced.
+
 		tx.SetBlock(pos, updated, &world.SetOpts{DisableBlockUpdates: true})
 		tx.ScheduleBlockUpdate(pos, updated, time.Duration(30+rand.IntN(10))*time.Second/20)
 	}
 }
 
-// DeriveState ...
 func (f Fire) DeriveState(pos cube.Pos, src world.BlockSource) world.Block {
 	f.Connections = f.connections(pos, src)
 	return f
 }
 
-// connections returns the FireConnections of the fire at pos.
 func (f Fire) connections(pos cube.Pos, src world.BlockSource) FireConnections {
 	if f.Type == SoulFire() {
 		return FireConnections{}
 	}
-	// Fire standing on a full top face or on a flammable block burns on the
-	// ground and is not attached to its neighbours.
+
 	below := pos.Side(cube.FaceDown)
 	if b := src.Block(below); flammableBlock(b) || b.Model().FaceSolid(below, cube.FaceUp, src) {
 		return FireConnections{}
@@ -282,22 +259,18 @@ func (f Fire) connections(pos cube.Pos, src world.BlockSource) FireConnections {
 	}
 }
 
-// HasLiquidDrops ...
 func (f Fire) HasLiquidDrops() bool {
 	return false
 }
 
-// PortalInterior returns true if fire may occupy the inside of a portal frame before activation for the target dimension.
 func (f Fire) PortalInterior(target world.Dimension) bool {
 	return target == world.Nether && f.Type == NormalFire()
 }
 
-// LightEmissionLevel ...
 func (f Fire) LightEmissionLevel() uint8 {
 	return f.Type.LightLevel()
 }
 
-// EncodeBlock ...
 func (f Fire) EncodeBlock() (name string, properties map[string]any) {
 	switch f.Type {
 	case NormalFire():
@@ -310,8 +283,6 @@ func (f Fire) EncodeBlock() (name string, properties map[string]any) {
 	panic("unknown fire type")
 }
 
-// Start starts a fire at a position in the world. The position passed must be either air or tall grass and conditions
-// for a fire to be present must be present.
 func (f Fire) Start(tx *world.Tx, pos cube.Pos) {
 	b := tx.Block(pos)
 	_, air := b.(Air)
@@ -331,7 +302,6 @@ func (f Fire) Start(tx *world.Tx, pos cube.Pos) {
 	}
 }
 
-// allFire ...
 func allFire() (b []world.Block) {
 	for i := range 16 {
 		for _, c := range allFireConnections() {
@@ -342,7 +312,6 @@ func allFire() (b []world.Block) {
 	return
 }
 
-// FireDamageSource is used for damage caused by being in fire.
 type FireDamageSource struct{}
 
 func (FireDamageSource) ReducedByResistance() bool { return true }

@@ -6,15 +6,10 @@ import (
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-// NewFirework creates a firework entity. Firework is an item (and entity) used
-// for creating decorative explosions, boosting when flying with elytra, and
-// loading into a crossbow as ammunition.
 func NewFirework(opts world.EntitySpawnOpts, firework item.Firework) *world.EntityHandle {
 	return newFirework(opts, firework, nil, 1.15, 0.04, false)
 }
 
-// NewFireworkAttached creates a firework entity with an owner that the firework
-// may be attached to.
 func NewFireworkAttached(opts world.EntitySpawnOpts, firework item.Firework, owner world.Entity) *world.EntityHandle {
 	return newFirework(opts, firework, owner, 0, 0, true)
 }
@@ -34,7 +29,6 @@ func newFirework(opts world.EntitySpawnOpts, firework item.Firework, owner world
 
 var fireworkConf = FireworkBehaviourConfig{}
 
-// FireworkType is a world.EntityType implementation for Firework.
 var FireworkType fireworkType
 
 type fireworkType struct{}

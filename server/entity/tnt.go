@@ -12,7 +12,6 @@ import (
 	"github.com/go-gl/mathgl/mgl64"
 )
 
-// NewTNT creates a new primed TNT entity.
 func NewTNT(opts world.EntitySpawnOpts, fuse time.Duration) *world.EntityHandle {
 	conf := tntConf
 	conf.ExistenceDuration = fuse
@@ -29,7 +28,6 @@ var tntConf = PassiveBehaviourConfig{
 	Expire:  explodeTNT,
 }
 
-// explodeTNT creates an explosion at the position of e.
 func explodeTNT(e *Ent, tx *world.Tx) {
 	block.ExplosionConfig{ItemDropChance: 1}.Explode(tx, world.EntityExplosionSource{
 		Entity:        e,
@@ -37,7 +35,6 @@ func explodeTNT(e *Ent, tx *world.Tx) {
 	})
 }
 
-// TNTType is a world.EntityType implementation for TNT.
 var TNTType tntType
 
 type tntType struct{}

@@ -14,8 +14,6 @@ import (
 	"time"
 )
 
-// ItemStackRequestHandler handles the ItemStackRequest packet. It handles the actions done within the
-// inventory.
 type ItemStackRequestHandler struct {
 	currentRequest int32
 
@@ -28,21 +26,16 @@ type ItemStackRequestHandler struct {
 	ignoreDestroy bool
 }
 
-// responseChange represents a change in a specific item stack response. It holds the timestamp of the
-// response which is used to get rid of changes that the client will have received.
 type responseChange struct {
 	id        int32
 	timestamp time.Time
 }
 
-// changeInfo holds information on a slot change initiated by an item stack request. It holds both the new and the old
-// item information and is used for reverting and verifying.
 type changeInfo struct {
 	after  protocol.StackResponseSlotInfo
 	before item.Stack
 }
 
-// Handle ...
 func (h *ItemStackRequestHandler) Handle(p packet.Packet, s *Session, tx *world.Tx, c Controllable) error {
 	pk := p.(*packet.ItemStackRequest)
 	h.current = time.Now()
@@ -52,15 +45,13 @@ func (h *ItemStackRequestHandler) Handle(p packet.Packet, s *Session, tx *world.
 
 	for _, req := range pk.Requests {
 		if err := h.handleRequest(req, s, tx, c); err != nil {
-			// Item stacks being out of sync isn't uncommon, so don't error. Just debug the error and let the
-			// revert do its work.
+
 			s.conf.Log.Debug("process packet: ItemStackRequest: resolve item stack request: " + err.Error())
 		}
 	}
 	return nil
 }
 
-// handleRequest resolves a single item stack request from the client.
 func (h *ItemStackRequestHandler) handleRequest(req protocol.ItemStackRequest, s *Session, tx *world.Tx, c Controllable) (err error) {
 	h.currentRequest = req.RequestID
 	defer func() {
@@ -98,7 +89,7 @@ func (h *ItemStackRequestHandler) handleRequest(req protocol.ItemStackRequest, s
 					err, special = h.handleEnchant(a, s, tx, c), true
 				}
 				if special {
-					// This was a "special action" and was handled, so we can move onto the next action.
+
 					break
 				}
 			}
@@ -118,10 +109,9 @@ func (h *ItemStackRequestHandler) handleRequest(req protocol.ItemStackRequest, s
 		case *protocol.CreateStackRequestAction:
 			err = h.handleCreate(a, s, tx)
 		case *protocol.ConsumeStackRequestAction, *protocol.CraftResultsDeprecatedStackRequestAction:
-			// Don't do anything with this.
+
 		case *protocol.CraftReservedStackRequestAction:
-			// The client sends this action for a crafting mechanic that has
-			// no known behaviour yet, so we cannot resolve it.
+
 			err = fmt.Errorf("reserved craft action %q is not supported", a.ReservedID)
 		default:
 			return fmt.Errorf("unhandled stack request action %#v", action)
@@ -134,17 +124,14 @@ func (h *ItemStackRequestHandler) handleRequest(req protocol.ItemStackRequest, s
 	return
 }
 
-// handleTake handles a Take stack request action.
 func (h *ItemStackRequestHandler) handleTake(a *protocol.TakeStackRequestAction, s *Session, tx *world.Tx, c Controllable) error {
 	return h.handleTransfer(a.Source, a.Destination, a.Count, s, tx, c)
 }
 
-// handlePlace handles a Place stack request action.
 func (h *ItemStackRequestHandler) handlePlace(a *protocol.PlaceStackRequestAction, s *Session, tx *world.Tx, c Controllable) error {
 	return h.handleTransfer(a.Source, a.Destination, a.Count, s, tx, c)
 }
 
-// handleTransfer handles the transferring of x count from a source slot to a destination slot.
 func (h *ItemStackRequestHandler) handleTransfer(from, to protocol.StackRequestSlotInfo, count byte, s *Session, tx *world.Tx, c Controllable) error {
 	if err := h.verifySlots(s, tx, from, to); err != nil {
 		return fmt.Errorf("source slot out of sync: %w", err)
@@ -180,7 +167,6 @@ func (h *ItemStackRequestHandler) handleTransfer(from, to protocol.StackRequestS
 	return nil
 }
 
-// handleSwap handles a Swap stack request action.
 func (h *ItemStackRequestHandler) handleSwap(a *protocol.SwapStackRequestAction, s *Session, tx *world.Tx, c Controllable) error {
 	if err := h.verifySlots(s, tx, a.Source, a.Destination); err != nil {
 		return fmt.Errorf("slot out of sync: %w", err)
@@ -207,8 +193,6 @@ func (h *ItemStackRequestHandler) handleSwap(a *protocol.SwapStackRequestAction,
 	return nil
 }
 
-// collectRewards checks if the source inventory has rewards for the player, for example, experience rewards when
-// smelting. If it does, it will drop the rewards at the player's location.
 func (h *ItemStackRequestHandler) collectRewards(s *Session, inv *inventory.Inventory, slot int, tx *world.Tx, c Controllable) {
 	if inv == s.openedWindow.Load() && s.containerOpened.Load() && slot == inv.Size()-1 {
 		if f, ok := tx.Block(*s.openedPos.Load()).(smelter); ok {
@@ -219,7 +203,6 @@ func (h *ItemStackRequestHandler) collectRewards(s *Session, inv *inventory.Inve
 	}
 }
 
-// handleDestroy handles the destroying of an item by moving it into the creative inventory.
 func (h *ItemStackRequestHandler) handleDestroy(a *protocol.DestroyStackRequestAction, s *Session, tx *world.Tx, c Controllable) error {
 	if h.ignoreDestroy {
 		return nil
@@ -239,8 +222,6 @@ func (h *ItemStackRequestHandler) handleDestroy(a *protocol.DestroyStackRequestA
 	return nil
 }
 
-// handleDrop handles the dropping of an item by moving it outside the inventory while having the
-// inventory opened.
 func (h *ItemStackRequestHandler) handleDrop(a *protocol.DropStackRequestAction, s *Session, tx *world.Tx, c Controllable) error {
 	if err := h.verifySlot(a.Source, s, tx); err != nil {
 		return fmt.Errorf("source slot out of sync: %w", err)
@@ -260,8 +241,6 @@ func (h *ItemStackRequestHandler) handleDrop(a *protocol.DropStackRequestAction,
 	return nil
 }
 
-// handleMineBlock handles the action associated with a block being mined by the player. This seems to be a workaround
-// by Mojang to deal with the durability changes client-side.
 func (h *ItemStackRequestHandler) handleMineBlock(a *protocol.MineBlockStackRequestAction, s *Session, tx *world.Tx) error {
 	slot := protocol.StackRequestSlotInfo{
 		Container:      protocol.FullContainerName{ContainerID: protocol.ContainerInventory},
@@ -272,15 +251,11 @@ func (h *ItemStackRequestHandler) handleMineBlock(a *protocol.MineBlockStackRequ
 		return err
 	}
 
-	// Update the slots through ItemStackResponses, don't actually do anything special with this action.
 	i, _ := h.itemInSlot(slot, s, tx)
 	h.setItemInSlot(slot, i, s, tx)
 	return nil
 }
 
-// handleCreate handles the CreateStackRequestAction sent by the client when a recipe outputs more than one item. It
-// contains a result slot, which should map to one of the output items. From there, the server should create the relevant
-// output as usual.
 func (h *ItemStackRequestHandler) handleCreate(a *protocol.CreateStackRequestAction, s *Session, tx *world.Tx) error {
 	slot := int(a.ResultsSlot)
 	if slot >= len(h.pendingResults) {
@@ -300,20 +275,17 @@ func (h *ItemStackRequestHandler) handleCreate(a *protocol.CreateStackRequestAct
 	return nil
 }
 
-// defaultCreation represents the CreateStackRequestAction used for single-result crafts.
 var defaultCreation = &protocol.CreateStackRequestAction{}
 
-// createResults creates a new craft result and adds it to the list of pending craft results.
 func (h *ItemStackRequestHandler) createResults(s *Session, tx *world.Tx, result ...item.Stack) error {
 	h.pendingResults = append(h.pendingResults, result...)
 	if len(result) > 1 {
-		// With multiple results, the client notifies the server on when to create the results.
+
 		return nil
 	}
 	return h.handleCreate(defaultCreation, s, tx)
 }
 
-// verifySlots verifies a list of slots passed.
 func (h *ItemStackRequestHandler) verifySlots(s *Session, tx *world.Tx, slots ...protocol.StackRequestSlotInfo) error {
 	for _, slot := range slots {
 		if err := h.verifySlot(slot, s, tx); err != nil {
@@ -323,7 +295,6 @@ func (h *ItemStackRequestHandler) verifySlots(s *Session, tx *world.Tx, slots ..
 	return nil
 }
 
-// verifySlot checks if the slot passed by the client is the same as that expected by the server.
 func (h *ItemStackRequestHandler) verifySlot(slot protocol.StackRequestSlotInfo, s *Session, tx *world.Tx) error {
 	if err := h.tryAcknowledgeChanges(s, tx, slot); err != nil {
 		return err
@@ -341,17 +312,13 @@ func (h *ItemStackRequestHandler) verifySlot(slot protocol.StackRequestSlotInfo,
 	if err != nil {
 		return err
 	}
-	// The client seems to send negative stack network IDs for predictions, which we can ignore. We'll simply
-	// override this network ID later.
+
 	if id := item_id(i); id != clientID {
 		return fmt.Errorf("stack ID mismatch: client expected %v, but server had %v", clientID, id)
 	}
 	return nil
 }
 
-// resolveID resolves the stack network ID in the slot passed. If it is negative, it points to an earlier
-// request, in which case it will look it up in the changes of an earlier response to a request to find the
-// actual stack network ID in the slot. If it is positive, the ID will be returned again.
 func (h *ItemStackRequestHandler) resolveID(inv *inventory.Inventory, slot protocol.StackRequestSlotInfo) (int32, error) {
 	if slot.StackNetworkID >= 0 {
 		return slot.StackNetworkID, nil
@@ -371,9 +338,6 @@ func (h *ItemStackRequestHandler) resolveID(inv *inventory.Inventory, slot proto
 	return actual.id, nil
 }
 
-// tryAcknowledgeChanges iterates through all cached response changes and checks if the stack request slot
-// info passed from the client has the right stack network ID in any of the stored slots. If this is the case,
-// that entry is removed, so that the maps are cleaned up eventually.
 func (h *ItemStackRequestHandler) tryAcknowledgeChanges(s *Session, tx *world.Tx, slot protocol.StackRequestSlotInfo) error {
 	inv, ok := s.invByID(int32(slot.Container.ContainerID), tx)
 	if !ok {
@@ -398,7 +362,6 @@ func (h *ItemStackRequestHandler) tryAcknowledgeChanges(s *Session, tx *world.Tx
 	return nil
 }
 
-// itemInSlot looks for the item in the slot as indicated by the slot info passed.
 func (h *ItemStackRequestHandler) itemInSlot(slot protocol.StackRequestSlotInfo, s *Session, tx *world.Tx) (item.Stack, error) {
 	inv, ok := s.invByID(int32(slot.Container.ContainerID), tx)
 	if !ok {
@@ -417,7 +380,6 @@ func (h *ItemStackRequestHandler) itemInSlot(slot protocol.StackRequestSlotInfo,
 	return i, nil
 }
 
-// setItemInSlot sets an item stack in the slot of a container present in the slot info.
 func (h *ItemStackRequestHandler) setItemInSlot(slot protocol.StackRequestSlotInfo, i item.Stack, s *Session, tx *world.Tx) {
 	inv, _ := s.invByID(int32(slot.Container.ContainerID), tx)
 
@@ -457,7 +419,6 @@ func (h *ItemStackRequestHandler) setItemInSlot(slot protocol.StackRequestSlotIn
 	}
 }
 
-// resolve resolves the request with the ID passed.
 func (h *ItemStackRequestHandler) resolve(id int32, s *Session) {
 	info := make([]protocol.StackResponseContainerInfo, 0, len(h.changes))
 	for container, slotInfo := range h.changes {
@@ -480,7 +441,6 @@ func (h *ItemStackRequestHandler) resolve(id int32, s *Session) {
 	h.pendingResults = nil
 }
 
-// reject rejects the item stack request sent by the client so that it is reverted client-side.
 func (h *ItemStackRequestHandler) reject(id int32, s *Session, tx *world.Tx) {
 	s.writePacket(&packet.ItemStackResponse{
 		Responses: []protocol.ItemStackResponse{{
@@ -489,7 +449,6 @@ func (h *ItemStackRequestHandler) reject(id int32, s *Session, tx *world.Tx) {
 		}},
 	})
 
-	// Revert changes that we already made for valid actions.
 	for container, slots := range h.changes {
 		for slot, info := range slots {
 			inv, _ := s.invByID(int32(container), tx)
@@ -501,8 +460,6 @@ func (h *ItemStackRequestHandler) reject(id int32, s *Session, tx *world.Tx) {
 	h.pendingResults = nil
 }
 
-// call uses an event.Context, slot and item.Stack to call the event handler function passed. An error is returned if
-// the event.Context was cancelled either before or after the call.
 func call(ctx *inventory.Context, slot int, it item.Stack, f func(ctx *inventory.Context, slot int, it item.Stack)) error {
 	if ctx.Cancelled() {
 		return fmt.Errorf("action was cancelled")

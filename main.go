@@ -26,8 +26,6 @@ func main() {
 	}
 }
 
-// readConfig reads the configuration from the config.toml file, or creates the
-// file if it does not yet exist.
 func readConfig(log *slog.Logger) (server.Config, error) {
 	c := server.DefaultConfig()
 	var zero server.Config

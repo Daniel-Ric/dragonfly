@@ -9,33 +9,28 @@ import (
 	"github.com/go-gl/mathgl/mgl64"
 )
 
-// Wall is a block similar to fences that prevents players from jumping over and is thinner than the usual block. It is
-// available for many blocks and all types connect together as if they were the same type.
 type Wall struct {
 	transparent
 	sourceWaterDisplacer
 
-	// Block is the block to use for the type of wall.
 	Block world.Block
-	// NorthConnection is the type of connection in the north direction of the post.
+
 	NorthConnection WallConnectionType
-	// EastConnection is the type of connection in the east direction of the post.
+
 	EastConnection WallConnectionType
-	// SouthConnection is the type of connection in the south direction of the post.
+
 	SouthConnection WallConnectionType
-	// WestConnection is the type of connection in the west direction of the post.
+
 	WestConnection WallConnectionType
-	// Post is if the wall is extended to the full height of a block or not.
+
 	Post bool
 }
 
-// EncodeItem ...
 func (w Wall) EncodeItem() (string, int16) {
 	name := encodeWallBlock(w.Block)
 	return "minecraft:" + name + "_wall", 0
 }
 
-// EncodeBlock ...
 func (w Wall) EncodeBlock() (string, map[string]any) {
 	properties := map[string]any{
 		"wall_connection_type_north": w.NorthConnection.String(),
@@ -48,7 +43,6 @@ func (w Wall) EncodeBlock() (string, map[string]any) {
 	return "minecraft:" + name + "_wall", properties
 }
 
-// Model ...
 func (w Wall) Model() world.BlockModel {
 	return model.Wall{
 		NorthConnection: w.NorthConnection.Height(),
@@ -59,7 +53,6 @@ func (w Wall) Model() world.BlockModel {
 	}
 }
 
-// BreakInfo ...
 func (w Wall) BreakInfo() BreakInfo {
 	breakable, ok := w.Block.(Breakable)
 	if !ok {
@@ -68,7 +61,6 @@ func (w Wall) BreakInfo() BreakInfo {
 	return newBreakInfo(breakable.BreakInfo().Hardness, pickaxeHarvestable, pickaxeEffective, oneOf(w)).withBlastResistance(breakable.BreakInfo().BlastResistance)
 }
 
-// NeighbourUpdateTick ...
 func (w Wall) NeighbourUpdateTick(pos, _ cube.Pos, tx *world.Tx) {
 	w, connectionsUpdated := w.calculateConnections(tx, pos)
 	w, postUpdated := w.calculatePost(tx, pos)
@@ -77,7 +69,6 @@ func (w Wall) NeighbourUpdateTick(pos, _ cube.Pos, tx *world.Tx) {
 	}
 }
 
-// UseOnBlock ...
 func (w Wall) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *world.Tx, user item.User, ctx *item.UseContext) (used bool) {
 	pos, _, used = firstReplaceable(tx, pos, face, w)
 	if !used {
@@ -89,12 +80,10 @@ func (w Wall) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *world.T
 	return placed(ctx)
 }
 
-// SideClosed ...
 func (Wall) SideClosed(cube.Pos, cube.Pos, *world.Tx) bool {
 	return false
 }
 
-// ConnectionType returns the connection type of the wall in the given direction.
 func (w Wall) ConnectionType(direction cube.Direction) WallConnectionType {
 	switch direction {
 	case cube.North:
@@ -109,7 +98,6 @@ func (w Wall) ConnectionType(direction cube.Direction) WallConnectionType {
 	panic("unknown direction")
 }
 
-// WithConnectionType returns the wall with the given connection type in the given direction.
 func (w Wall) WithConnectionType(direction cube.Direction, connection WallConnectionType) Wall {
 	switch direction {
 	case cube.North:
@@ -124,8 +112,6 @@ func (w Wall) WithConnectionType(direction cube.Direction, connection WallConnec
 	return w
 }
 
-// calculateConnections calculates the correct connections for the wall at a given position in a world. The updated wall
-// is returned and a bool to determine if any changes were made.
 func (w Wall) calculateConnections(tx *world.Tx, pos cube.Pos) (Wall, bool) {
 	var updated bool
 	abovePos := pos.Add(cube.Pos{0, 1, 0})
@@ -133,8 +119,7 @@ func (w Wall) calculateConnections(tx *world.Tx, pos cube.Pos) (Wall, bool) {
 	for _, face := range cube.HorizontalFaces() {
 		sidePos := pos.Side(face)
 		side := tx.Block(sidePos)
-		// A wall can only connect to a block if the side is solid, with the only exception being thin blocks (such as
-		// glass panes and iron bars) as well as the sides of fence gates.
+
 		connected := side.Model().FaceSolid(sidePos, face.Opposite(), tx)
 		if !connected {
 			if _, ok := tx.Block(sidePos).(Wall); ok {
@@ -147,8 +132,7 @@ func (w Wall) calculateConnections(tx *world.Tx, pos cube.Pos) (Wall, bool) {
 		}
 		var connectionType WallConnectionType
 		if connected {
-			// If the wall is connected to the side, it has the possibility of having a tall connection. This is
-			// calculated by checking for any overlapping blocks in the area of the connection.
+
 			connectionType = ShortWallConnection()
 			boxes := above.Model().BBox(abovePos, tx)
 			for _, bb := range boxes {
@@ -182,8 +166,6 @@ func (w Wall) calculateConnections(tx *world.Tx, pos cube.Pos) (Wall, bool) {
 	return w, updated
 }
 
-// calculatePost calculates the correct post bit for the wall at a given position in a world. The updated wall is
-// returned and a bool to determine if any changes were made.
 func (w Wall) calculatePost(tx *world.Tx, pos cube.Pos) (Wall, bool) {
 	var updated bool
 	abovePos := pos.Add(cube.Pos{0, 1, 0})
@@ -194,16 +176,16 @@ func (w Wall) calculatePost(tx *world.Tx, pos cube.Pos) (Wall, bool) {
 	var post bool
 	switch above := above.(type) {
 	case Lantern:
-		// Lanterns only make a wall become a post when placed on the wall and not hanging from above.
+
 		post = !above.Hanging
 	case Sign:
-		// Signs only make a wall become a post when placed on the wall and not placed on the side of a block.
+
 		post = !above.Attach.hanging
 	case Torch:
-		// Torches only make a wall become a post when placed on the wall and not placed on the side of a block.
+
 		post = above.Facing == cube.FaceDown
 	case WoodTrapdoor:
-		// Trapdoors only make a wall become a post when they are opened and not closed and above a connection.
+
 		if above.Open {
 			switch above.Facing {
 			case cube.North:
@@ -217,11 +199,11 @@ func (w Wall) calculatePost(tx *world.Tx, pos cube.Pos) (Wall, bool) {
 			}
 		}
 	case Wall:
-		// A wall only make a wall become a post if it is a post itself.
+
 		post = above.Post
 	}
 	if !post {
-		// If a wall has two connections that are in different axis then it becomes a post regardless of the above block.
+
 		if connections < 2 {
 			post = true
 		} else {
@@ -242,7 +224,6 @@ func (w Wall) calculatePost(tx *world.Tx, pos cube.Pos) (Wall, bool) {
 	return w, updated
 }
 
-// allWalls returns a list of all wall types.
 func allWalls() (walls []world.Block) {
 	for _, block := range WallBlocks() {
 		for _, north := range WallConnectionTypes() {

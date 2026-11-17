@@ -10,22 +10,19 @@ import (
 	"github.com/go-gl/mathgl/mgl64"
 )
 
-// Cake is an edible block.
 type Cake struct {
 	transparent
 	sourceWaterDisplacer
 
-	// Bites is the amount of bites taken out of the cake.
 	Bites int
-	// Candle is true if the cake has a candle on top.
+
 	Candle bool
-	// CandleColour is the colour of the candle.
+
 	CandleColour item.OptionalColour
-	// CandleLit is whether the candle is lit.
+
 	CandleLit bool
 }
 
-// LightEmissionLevel ...
 func (c Cake) LightEmissionLevel() uint8 {
 	if c.Candle && c.CandleLit {
 		return 3
@@ -33,12 +30,10 @@ func (c Cake) LightEmissionLevel() uint8 {
 	return 0
 }
 
-// SideClosed ...
 func (c Cake) SideClosed(cube.Pos, cube.Pos, *world.Tx) bool {
 	return false
 }
 
-// UseOnBlock ...
 func (c Cake) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *world.Tx, user item.User, ctx *item.UseContext) bool {
 	pos, _, used := firstReplaceable(tx, pos, face, c)
 	if !used {
@@ -53,7 +48,6 @@ func (c Cake) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *world.T
 	return placed(ctx)
 }
 
-// NeighbourUpdateTick ...
 func (c Cake) NeighbourUpdateTick(pos, _ cube.Pos, tx *world.Tx) {
 	if _, air := tx.Block(pos.Side(cube.FaceDown)).(Air); air {
 		breakBlock(c, pos, tx)
@@ -67,7 +61,6 @@ func (c Cake) NeighbourUpdateTick(pos, _ cube.Pos, tx *world.Tx) {
 	}
 }
 
-// Activate ...
 func (c Cake) Activate(pos cube.Pos, face cube.Face, tx *world.Tx, u item.User, ctx *item.UseContext) bool {
 	held, _ := u.HeldItems()
 	if c.Bites == 0 && !c.Candle {
@@ -121,7 +114,6 @@ func (c Cake) Activate(pos cube.Pos, face cube.Face, tx *world.Tx, u item.User, 
 	return false
 }
 
-// Ignite ...
 func (c Cake) Ignite(pos cube.Pos, tx *world.Tx, _ world.Entity) bool {
 	if !c.Candle || c.CandleLit {
 		return false
@@ -136,7 +128,6 @@ func (c Cake) Ignite(pos cube.Pos, tx *world.Tx, _ world.Entity) bool {
 	return true
 }
 
-// EntityInside ...
 func (c Cake) EntityInside(pos cube.Pos, tx *world.Tx, e world.Entity) {
 	if flammable, ok := e.(flammableEntity); ok {
 		if flammable.OnFireDuration() > 0 {
@@ -145,7 +136,6 @@ func (c Cake) EntityInside(pos cube.Pos, tx *world.Tx, e world.Entity) {
 	}
 }
 
-// BreakInfo ...
 func (c Cake) BreakInfo() BreakInfo {
 	if c.Candle {
 		return newBreakInfo(0.5, alwaysHarvestable, nothingEffective, oneOf(Candle{Colour: c.CandleColour}))
@@ -153,7 +143,6 @@ func (c Cake) BreakInfo() BreakInfo {
 	return newBreakInfo(0.5, neverHarvestable, nothingEffective, simpleDrops())
 }
 
-// EncodeItem ...
 func (c Cake) EncodeItem() (name string, meta int16) {
 	if c.Candle {
 		return "minecraft:" + c.CandleColour.Prepend("candle_cake"), 0
@@ -161,7 +150,6 @@ func (c Cake) EncodeItem() (name string, meta int16) {
 	return "minecraft:cake", 0
 }
 
-// EncodeBlock ...
 func (c Cake) EncodeBlock() (name string, properties map[string]any) {
 	if c.Candle {
 		return "minecraft:" + c.CandleColour.Prepend("candle_cake"), map[string]any{"lit": c.CandleLit}
@@ -169,12 +157,10 @@ func (c Cake) EncodeBlock() (name string, properties map[string]any) {
 	return "minecraft:cake", map[string]any{"bite_counter": int32(c.Bites)}
 }
 
-// Model ...
 func (c Cake) Model() world.BlockModel {
 	return model.Cake{Bites: c.Bites}
 }
 
-// allCake ...
 func allCake() (cake []world.Block) {
 	for bites := 0; bites < 7; bites++ {
 		cake = append(cake, Cake{Bites: bites})

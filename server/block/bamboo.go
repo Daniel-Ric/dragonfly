@@ -12,7 +12,6 @@ import (
 	"github.com/go-gl/mathgl/mgl64"
 )
 
-// Bamboo is a versatile, fast-growing plant found primarily in jungles.
 type Bamboo struct {
 	transparent
 	bass
@@ -27,17 +26,14 @@ var (
 	_ Flammable             = Bamboo{}
 )
 
-// FuelInfo ...
 func (b Bamboo) FuelInfo() item.FuelInfo {
 	return newFuelInfo(time.Millisecond * 2500)
 }
 
-// EncodeItem ...
 func (b Bamboo) EncodeItem() (name string, meta int16) {
 	return "minecraft:bamboo", 0
 }
 
-// BoneMeal ...
 func (b Bamboo) BoneMeal(pos cube.Pos, tx *world.Tx) item.BoneMealResult {
 	top := b.top(pos, tx)
 	if tx.Block(top).(Bamboo).grow(top, rand.IntN(2)+1, b.maxHeight(top), tx) {
@@ -46,17 +42,14 @@ func (b Bamboo) BoneMeal(pos cube.Pos, tx *world.Tx) item.BoneMealResult {
 	return item.BoneMealResultNone
 }
 
-// FlammabilityInfo ...
 func (b Bamboo) FlammabilityInfo() FlammabilityInfo {
 	return newFlammabilityInfo(60, 60, true)
 }
 
-// BreakInfo ...
 func (b Bamboo) BreakInfo() BreakInfo {
 	return newBreakInfo(1, alwaysHarvestable, axeEffective, oneOf(b))
 }
 
-// EncodeBlock ...
 func (b Bamboo) EncodeBlock() (string, map[string]any) {
 	thickness := "thin"
 	if b.Thick {
@@ -69,19 +62,16 @@ func (b Bamboo) EncodeBlock() (string, map[string]any) {
 	}
 }
 
-// Model ...
 func (b Bamboo) Model() world.BlockModel {
 	return model.Bamboo{Thick: b.Thick}
 }
 
-// RandomTick ...
 func (b Bamboo) RandomTick(pos cube.Pos, tx *world.Tx, r *rand.Rand) {
 	if tx.Light(pos) >= 9 && r.IntN(3) == 0 {
 		b.grow(pos, 1, b.maxHeight(pos), tx)
 	}
 }
 
-// NeighbourUpdateTick ...
 func (b Bamboo) NeighbourUpdateTick(pos, _ cube.Pos, tx *world.Tx) {
 	down := tx.Block(pos.Side(cube.FaceDown))
 	switch down.(type) {
@@ -94,7 +84,6 @@ func (b Bamboo) NeighbourUpdateTick(pos, _ cube.Pos, tx *world.Tx) {
 	breakBlock(b, pos, tx)
 }
 
-// UseOnBlock ...
 func (b Bamboo) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *world.Tx, user item.User, ctx *item.UseContext) bool {
 	if face == cube.FaceUp {
 		switch x := tx.Block(pos).(type) {
@@ -121,15 +110,12 @@ func (b Bamboo) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *world
 	return placed(ctx)
 }
 
-// maxHeight returns the maximum height, between 12 and 16, of the bamboo
-// stalk at the position passed.
 func (b Bamboo) maxHeight(pos cube.Pos) int {
 	seed := 3129871*uint32(pos.X()) ^ 116129781*uint32(pos.Z())
 	seed *= 42317861*seed + 11
 	return 12 + int(seed>>24)%5
 }
 
-// top ...
 func (b Bamboo) top(pos cube.Pos, tx *world.Tx) (top cube.Pos) {
 	top = pos
 	for {
@@ -141,7 +127,6 @@ func (b Bamboo) top(pos cube.Pos, tx *world.Tx) (top cube.Pos) {
 	}
 }
 
-// grow ...
 func (b Bamboo) grow(pos cube.Pos, amount int, maxHeight int, tx *world.Tx) bool {
 	if !replaceableWith(tx, pos.Side(cube.FaceUp), b) {
 		return false
@@ -165,8 +150,6 @@ func (b Bamboo) grow(pos cube.Pos, amount int, maxHeight int, tx *world.Tx) bool
 	return true
 }
 
-// growthLayout returns the new top blocks of a stalk grown by amount blocks
-// to newHeight, ordered top to bottom.
 func (b Bamboo) growthLayout(newHeight, amount int) []world.Block {
 	stemBlock := Bamboo{Thick: b.Thick || newHeight >= 4}
 	smallLeavesBlock := Bamboo{Thick: stemBlock.Thick, LeafSize: BambooSizeSmallLeaves()}
@@ -189,7 +172,6 @@ func (b Bamboo) growthLayout(newHeight, amount int) []world.Block {
 	return nil
 }
 
-// allBamboos ...
 func allBamboos() (bamboos []world.Block) {
 	for _, thick := range []bool{false, true} {
 		for _, ready := range []bool{false, true} {

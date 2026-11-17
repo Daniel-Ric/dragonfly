@@ -6,7 +6,6 @@ import (
 	"github.com/df-mc/dragonfly/server/world/particle"
 )
 
-// NewSnowball creates a snowball entity at a position with an owner entity.
 func NewSnowball(opts world.EntitySpawnOpts, owner world.Entity) *world.EntityHandle {
 	conf := snowballConf
 	conf.Owner = owner.H()
@@ -20,7 +19,6 @@ var snowballConf = ProjectileBehaviourConfig{
 	ParticleCount: 6,
 }
 
-// SnowballType is a world.EntityType implementation for snowballs.
 var SnowballType snowballType
 
 type snowballType struct{}

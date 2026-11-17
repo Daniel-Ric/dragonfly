@@ -10,18 +10,13 @@ import (
 	"math/rand/v2"
 )
 
-// FallingBlockBehaviourConfig holds optional parameters for
-// FallingBlockBehaviour.
 type FallingBlockBehaviourConfig struct {
 	Block world.Block
-	// Gravity is the amount of Y velocity subtracted every tick.
+
 	Gravity float64
-	// Drag is used to reduce all axes of the velocity every tick. Velocity is
-	// multiplied with (1-Drag) every tick.
+
 	Drag float64
-	// DistanceFallen specifies how far the falling block has already fallen.
-	// Blocks that damage entities on impact, like anvils, deal increased damage
-	// based on the distance fallen.
+
 	DistanceFallen float64
 }
 
@@ -29,8 +24,6 @@ func (conf FallingBlockBehaviourConfig) Apply(data *world.EntityData) {
 	data.Data = conf.New()
 }
 
-// New creates a FallingBlockBehaviour using the optional parameters in conf and
-// a block type.
 func (conf FallingBlockBehaviourConfig) New() *FallingBlockBehaviour {
 	behaviour := &FallingBlockBehaviour{block: conf.Block}
 	behaviour.passive = PassiveBehaviourConfig{
@@ -42,23 +35,19 @@ func (conf FallingBlockBehaviourConfig) New() *FallingBlockBehaviour {
 	return behaviour
 }
 
-// FallingBlockBehaviour implements the behaviour for falling block entities.
 type FallingBlockBehaviour struct {
 	passive *PassiveBehaviour
 	block   world.Block
 }
 
-// Block returns the world.Block of the entity.
 func (f *FallingBlockBehaviour) Block() world.Block {
 	return f.block
 }
 
-// Tick implements the movement and solidification behaviour of falling blocks.
 func (f *FallingBlockBehaviour) Tick(e *Ent, tx *world.Tx) *Movement {
 	return f.passive.Tick(e, tx)
 }
 
-// tick checks if the falling block should solidify.
 func (f *FallingBlockBehaviour) tick(e *Ent, tx *world.Tx) {
 	pos := e.Position()
 	bpos := cube.PosFromVec3(pos)
@@ -67,10 +56,6 @@ func (f *FallingBlockBehaviour) tick(e *Ent, tx *world.Tx) {
 	}
 }
 
-// solidify attempts to solidify the falling block at the position passed. It
-// also deals damage to any entities standing at that position. If the block at
-// the position could not be replaced by the falling block, the block will drop
-// as an item.
 func (f *FallingBlockBehaviour) solidify(e *Ent, pos mgl64.Vec3, tx *world.Tx) {
 	bpos := cube.PosFromVec3(pos)
 
@@ -90,8 +75,6 @@ func (f *FallingBlockBehaviour) solidify(e *Ent, pos mgl64.Vec3, tx *world.Tx) {
 	}
 }
 
-// damageEntities attempts to damage any entities standing below the falling
-// block. This functionality is used by falling anvils.
 func (f *FallingBlockBehaviour) damageEntities(e *Ent, d damager, pos mgl64.Vec3, tx *world.Tx) {
 	damagePerBlock, maxDamage := d.Damage()
 	dist := math.Ceil(f.passive.fallDistance - 1.0)
@@ -109,11 +92,7 @@ func (f *FallingBlockBehaviour) damageEntities(e *Ent, d damager, pos mgl64.Vec3
 	}
 }
 
-// Solidifiable represents a block that can solidify by specific adjacent blocks. An example is concrete
-// powder, which can turn into concrete by touching water.
 type Solidifiable interface {
-	// Solidifies returns whether the falling block can solidify at the position it is currently in. If so,
-	// the block will immediately stop falling.
 	Solidifies(pos cube.Pos, tx *world.Tx) bool
 }
 
@@ -121,17 +100,14 @@ type replaceable interface {
 	ReplaceableBy(b world.Block) bool
 }
 
-// damager ...
 type damager interface {
 	Damage() (damagePerBlock, maxDamage float64)
 }
 
-// breakable ...
 type breakable interface {
 	Break() world.Block
 }
 
-// landable ...
 type landable interface {
 	Landed(tx *world.Tx, pos cube.Pos)
 }

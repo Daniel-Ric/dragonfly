@@ -8,29 +8,20 @@ import (
 	"image"
 )
 
-// Item represents an item that may be added to an inventory. It has a method to encode the item to an ID and
-// a metadata value.
 type Item interface {
-	// EncodeItem encodes the item to its Minecraft representation, which consists of a numerical ID and a
-	// metadata value.
 	EncodeItem() (name string, meta int16)
 }
 
-// CustomItem represents an item that is non-vanilla and requires a resource pack and extra steps to show it
-// to the client.
 type CustomItem interface {
 	Item
-	// Name is the name that will be displayed on the item to all clients.
+
 	Name() string
-	// Texture is the Image of the texture for this item.
+
 	Texture() image.Image
-	// Category is the category the item will be listed under in the creative inventory.
+
 	Category() category.Category
 }
 
-// RegisterItem registers an item with the ID and meta passed. Once registered, items may be obtained from an
-// ID and metadata value using itemByID().
-// If an item with the ID and meta passed already exists, RegisterItem panics.
 func RegisterItem(item Item) {
 	name, meta := item.EncodeItem()
 	h := itemHash{name: name, meta: meta}
@@ -51,7 +42,6 @@ func RegisterItem(item Item) {
 	items[h] = item
 }
 
-// itemHash is a combination of an item's name and metadata. It is used as a key in hash maps.
 type itemHash struct {
 	name string
 	meta int16
@@ -60,18 +50,16 @@ type itemHash struct {
 var (
 	//go:embed vanilla_items.nbt
 	itemRuntimeIDData []byte
-	// items holds a list of all registered items, indexed using the itemHash created when calling
-	// Item.EncodeItem.
+
 	items = map[itemHash]Item{}
-	// customItems holds a list of all registered custom items.
+
 	customItems []CustomItem
-	// itemRuntimeIDsToNames holds a map to translate item runtime IDs to string IDs.
+
 	itemRuntimeIDsToNames = map[int32]string{}
-	// itemNamesToRuntimeIDs holds a map to translate item string IDs to runtime IDs.
+
 	itemNamesToRuntimeIDs = map[string]int32{}
 )
 
-// init reads all item entries from the resource JSON, and sets the according values in the runtime ID maps.
 func init() {
 	var m map[string]struct {
 		RuntimeID      int32          `nbt:"runtime_id"`
@@ -89,27 +77,36 @@ func init() {
 	}
 }
 
-// ItemByName attempts to return an item by a name and a metadata value.
 func ItemByName(name string, meta int16) (Item, bool) {
 	it, ok := items[itemHash{name: name, meta: meta}]
 	if !ok {
-		// Also try obtaining the item with a metadata value of 0, for cases with durability.
+
 		it, ok = items[itemHash{name: name}]
+	}
+	if !ok {
+		if r := capturedItems.Load(); r != nil {
+			if _, captured := r.ids[name]; captured {
+				return capturedItem{name: name}, true
+			}
+		}
 	}
 	return it, ok
 }
 
-// ItemRuntimeID attempts to return the runtime ID of the Item passed. False is returned if the Item is not
-// registered.
 func ItemRuntimeID(i Item) (rid int32, meta int16, ok bool) {
 	name, meta := i.EncodeItem()
-	rid, ok = itemNamesToRuntimeIDs[name]
+	rid, ok = ItemRidByName(name)
 	return rid, meta, ok
 }
 
-// ItemByRuntimeID attempts to return an Item by the runtime ID passed. If no item with that runtime ID exists,
-// false is returned. ItemByRuntimeID also tries to find the item with a metadata value of 0.
 func ItemByRuntimeID(rid int32, meta int16) (Item, bool) {
+	if r := capturedItems.Load(); r != nil {
+		name, ok := r.names[rid]
+		if !ok {
+			return nil, false
+		}
+		return ItemByName(name, meta)
+	}
 	name, ok := itemRuntimeIDsToNames[rid]
 	if !ok {
 		return nil, false
@@ -117,7 +114,6 @@ func ItemByRuntimeID(rid int32, meta int16) (Item, bool) {
 	return ItemByName(name, meta)
 }
 
-// Items returns a slice of all registered items.
 func Items() []Item {
 	m := make([]Item, 0, len(items))
 	for _, i := range items {
@@ -126,7 +122,6 @@ func Items() []Item {
 	return m
 }
 
-// CustomItems returns a slice of all registered custom items.
 func CustomItems() []CustomItem {
 	return customItems
 }

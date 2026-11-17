@@ -11,20 +11,16 @@ import (
 	"time"
 )
 
-// Furnace is a utility block used for the smelting of blocks and items.
-// The empty value of Furnace is not valid. It must be created using block.NewFurnace(cube.Face).
 type Furnace struct {
 	solid
 	bassDrum
 	*smelter
 
-	// Facing is the direction the furnace is facing.
 	Facing cube.Direction
-	// Lit is true if the furnace is lit.
+
 	Lit bool
 }
 
-// NewFurnace creates a new initialised furnace. The smelter is properly initialised.
 func NewFurnace(face cube.Direction) Furnace {
 	return Furnace{
 		Facing:  face,
@@ -34,9 +30,8 @@ func NewFurnace(face cube.Direction) Furnace {
 
 func (Furnace) ContainerSize() int { return 3 }
 
-// Tick is called to check if the furnace should update and start or stop smelting.
 func (f Furnace) Tick(_ int64, pos cube.Pos, tx *world.Tx) {
-	if f.Lit && rand.Float64() <= 0.016 { // Every three or so seconds.
+	if f.Lit && rand.Float64() <= 0.016 {
 		tx.PlaySound(pos.Vec3Centre(), sound.FurnaceCrackle{})
 	}
 	if lit := f.tickSmelting(time.Second*10, time.Millisecond*100, f.Lit, func(item.SmeltInfo) bool {
@@ -47,7 +42,6 @@ func (f Furnace) Tick(_ int64, pos cube.Pos, tx *world.Tx) {
 	}
 }
 
-// LightEmissionLevel ...
 func (f Furnace) LightEmissionLevel() uint8 {
 	if f.Lit {
 		return 13
@@ -55,12 +49,10 @@ func (f Furnace) LightEmissionLevel() uint8 {
 	return 0
 }
 
-// EncodeItem ...
 func (f Furnace) EncodeItem() (name string, meta int16) {
 	return "minecraft:furnace", 0
 }
 
-// EncodeBlock ...
 func (f Furnace) EncodeBlock() (name string, properties map[string]interface{}) {
 	if f.Lit {
 		return "minecraft:lit_furnace", map[string]interface{}{"minecraft:cardinal_direction": f.Facing.String()}
@@ -68,7 +60,6 @@ func (f Furnace) EncodeBlock() (name string, properties map[string]interface{}) 
 	return "minecraft:furnace", map[string]interface{}{"minecraft:cardinal_direction": f.Facing.String()}
 }
 
-// UseOnBlock ...
 func (f Furnace) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *world.Tx, user item.User, ctx *item.UseContext) bool {
 	pos, _, used := firstReplaceable(tx, pos, face, f)
 	if !used {
@@ -79,7 +70,6 @@ func (f Furnace) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *worl
 	return placed(ctx)
 }
 
-// BreakInfo ...
 func (f Furnace) BreakInfo() BreakInfo {
 	xp := 0
 	if f.smelter != nil {
@@ -92,7 +82,6 @@ func (f Furnace) BreakInfo() BreakInfo {
 	})
 }
 
-// Activate ...
 func (f Furnace) Activate(pos cube.Pos, _ cube.Face, tx *world.Tx, u item.User, _ *item.UseContext) bool {
 	if opener, ok := u.(ContainerOpener); ok {
 		opener.OpenBlockContainer(pos, tx)
@@ -101,10 +90,9 @@ func (f Furnace) Activate(pos cube.Pos, _ cube.Face, tx *world.Tx, u item.User, 
 	return false
 }
 
-// EncodeNBT ...
 func (f Furnace) EncodeNBT() map[string]interface{} {
 	if f.smelter == nil {
-		//noinspection GoAssignmentToReceiver
+
 		f = NewFurnace(f.Facing)
 	}
 	remaining, maximum, cook := f.Durations()
@@ -118,7 +106,6 @@ func (f Furnace) EncodeNBT() map[string]interface{} {
 	}
 }
 
-// DecodeNBT ...
 func (f Furnace) DecodeNBT(data map[string]interface{}) interface{} {
 	remaining := nbtconv.TickDuration[int16](data, "BurnTime")
 	maximum := nbtconv.TickDuration[int16](data, "BurnDuration")
@@ -127,7 +114,6 @@ func (f Furnace) DecodeNBT(data map[string]interface{}) interface{} {
 	xp := int(nbtconv.Int16(data, "StoredXPInt"))
 	lit := f.Lit
 
-	//noinspection GoAssignmentToReceiver
 	f = NewFurnace(f.Facing)
 	f.Lit = lit
 	f.setExperience(xp)
@@ -136,7 +122,6 @@ func (f Furnace) DecodeNBT(data map[string]interface{}) interface{} {
 	return f
 }
 
-// allFurnaces ...
 func allFurnaces() (furnaces []world.Block) {
 	for _, face := range cube.Directions() {
 		furnaces = append(furnaces, Furnace{Facing: face})

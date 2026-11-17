@@ -12,11 +12,10 @@ import (
 	"slices"
 )
 
-// handleCraft handles the CraftRecipe request action.
 func (h *ItemStackRequestHandler) handleCraft(a *protocol.CraftRecipeStackRequestAction, s *Session, tx *world.Tx) error {
 	craft, ok := s.recipes[a.RecipeNetworkID]
 	if !ok {
-		// Try dynamic recipes if no static recipe matches
+
 		return h.tryDynamicCraft(s, tx, int(a.NumberOfCrafts))
 	}
 	_, shaped := craft.(recipe.Shaped)
@@ -40,16 +39,16 @@ func (h *ItemStackRequestHandler) handleCraft(a *protocol.CraftRecipeStackReques
 		var processed bool
 		for slot := offset; slot < offset+size; slot++ {
 			if consumed[slot-offset] {
-				// We've already consumed this slot, skip it.
+
 				continue
 			}
 			has, _ := s.ui.Item(int(slot))
 			if has.Empty() != expected.Empty() || has.Count() < expected.Count()*timesCrafted {
-				// We can't process this item, as it's not a part of the recipe.
+
 				continue
 			}
 			if !matchingStacks(has, expected) {
-				// Not the same item.
+
 				continue
 			}
 			processed, consumed[slot-offset] = true, true
@@ -67,11 +66,10 @@ func (h *ItemStackRequestHandler) handleCraft(a *protocol.CraftRecipeStackReques
 	return h.createResults(s, tx, repeatStacks(craft.Output(), timesCrafted)...)
 }
 
-// handleAutoCraft handles the AutoCraftRecipe request action.
 func (h *ItemStackRequestHandler) handleAutoCraft(a *protocol.AutoCraftRecipeStackRequestAction, s *Session, tx *world.Tx) error {
 	craft, ok := s.recipes[a.RecipeNetworkID]
 	if !ok {
-		// Try dynamic recipes if no static recipe matches
+
 		return h.tryDynamicCraft(s, tx, int(a.NumberOfCrafts))
 	}
 	_, shaped := craft.(recipe.Shaped)
@@ -91,7 +89,7 @@ func (h *ItemStackRequestHandler) handleAutoCraft(a *protocol.AutoCraftRecipeSta
 	flattenedInputs := make([]recipe.Item, 0, len(craft.Input()))
 	for _, i := range craft.Input() {
 		if i.Empty() {
-			// We don't actually need this item - it's empty, so avoid putting it in our flattened inputs.
+
 			continue
 		}
 
@@ -113,11 +111,11 @@ func (h *ItemStackRequestHandler) handleAutoCraft(a *protocol.AutoCraftRecipeSta
 		} {
 			for slot, has := range inv.Slots() {
 				if has.Empty() {
-					// We don't have this item, skip it.
+
 					continue
 				}
 				if !matchingStacks(has, expected) {
-					// Not the same item.
+
 					continue
 				}
 
@@ -133,12 +131,12 @@ func (h *ItemStackRequestHandler) handleAutoCraft(a *protocol.AutoCraftRecipeSta
 					Slot:      byte(slot),
 				}, has, s, tx)
 				if remaining == 0 {
-					// Consumed this item, so go to the next one.
+
 					break
 				}
 			}
 			if remaining == 0 {
-				// Consumed this item, so go to the next one.
+
 				break
 			}
 		}
@@ -150,7 +148,6 @@ func (h *ItemStackRequestHandler) handleAutoCraft(a *protocol.AutoCraftRecipeSta
 	return h.createResults(s, tx, repeatStacks(craft.Output(), timesCrafted)...)
 }
 
-// handleCreativeCraft handles the CreativeCraft request action.
 func (h *ItemStackRequestHandler) handleCreativeCraft(a *protocol.CraftCreativeStackRequestAction, s *Session, tx *world.Tx, c Controllable) error {
 	if !c.GameMode().CreativeInventory() {
 		return fmt.Errorf("can only craft creative items in gamemode creative/spectator")
@@ -164,7 +161,6 @@ func (h *ItemStackRequestHandler) handleCreativeCraft(a *protocol.CraftCreativeS
 	return h.createResults(s, tx, it)
 }
 
-// craftingSize gets the crafting size based on the opened container ID.
 func (s *Session) craftingSize() uint32 {
 	if s.openedContainerID.Load() == 1 {
 		return craftingGridSizeLarge
@@ -172,7 +168,6 @@ func (s *Session) craftingSize() uint32 {
 	return craftingGridSizeSmall
 }
 
-// craftingOffset gets the crafting offset based on the opened container ID.
 func (s *Session) craftingOffset() uint32 {
 	if s.openedContainerID.Load() == 1 {
 		return craftingGridLargeOffset
@@ -180,7 +175,6 @@ func (s *Session) craftingOffset() uint32 {
 	return craftingGridSmallOffset
 }
 
-// matchingStacks returns true if the two stacks are the same in a crafting scenario.
 func matchingStacks(has, expected recipe.Item) bool {
 	switch expected := expected.(type) {
 	case item.Stack:
@@ -211,8 +205,6 @@ func matchingStacks(has, expected recipe.Item) bool {
 	panic(fmt.Errorf("tried to match with unexpected recipe item %T", expected))
 }
 
-// repeatStacks multiplies the count of all item stacks provided by the number of repetitions provided. Item
-// stacks where the new count would exceed the item's max count are split into multiple item stacks.
 func repeatStacks(items []item.Stack, repetitions int) []item.Stack {
 	output := make([]item.Stack, 0, len(items))
 	for _, o := range items {
@@ -240,7 +232,6 @@ func grow(i recipe.Item, count int) recipe.Item {
 	panic(fmt.Errorf("unexpected recipe item %T", i))
 }
 
-// tryDynamicCraft attempts to match the items in the crafting grid with any registered dynamic recipes.
 func (h *ItemStackRequestHandler) tryDynamicCraft(s *Session, tx *world.Tx, timesCrafted int) error {
 	if timesCrafted < 1 {
 		return fmt.Errorf("times crafted must be at least 1")
@@ -249,7 +240,6 @@ func (h *ItemStackRequestHandler) tryDynamicCraft(s *Session, tx *world.Tx, time
 	size := s.craftingSize()
 	offset := s.craftingOffset()
 
-	// Collect all items from the crafting grid
 	input := make([]recipe.Item, size)
 	for i := uint32(0); i < size; i++ {
 		slot := offset + i
@@ -261,7 +251,6 @@ func (h *ItemStackRequestHandler) tryDynamicCraft(s *Session, tx *world.Tx, time
 		}
 	}
 
-	// Try to match with any dynamic recipe
 	for _, dynamicRecipe := range recipe.DynamicRecipes() {
 		if dynamicRecipe.Block() != "crafting_table" {
 			continue
@@ -272,9 +261,6 @@ func (h *ItemStackRequestHandler) tryDynamicCraft(s *Session, tx *world.Tx, time
 			continue
 		}
 
-		// Found a matching dynamic recipe! Now validate ingredient counts and consume the items
-		// For dynamic recipes, we consume all non-empty slots, but we need to ensure each slot
-		// has enough items to craft timesCrafted times.
 		minStackCount := math.MaxInt
 		for i := uint32(0); i < size; i++ {
 			slot := offset + i
@@ -286,17 +272,15 @@ func (h *ItemStackRequestHandler) tryDynamicCraft(s *Session, tx *world.Tx, time
 			}
 		}
 
-		// Cap timesCrafted to the minimum available stack count to prevent item duplication
 		if minStackCount < timesCrafted {
 			timesCrafted = minStackCount
 		}
 
-		// Now consume the validated amount from each non-empty slot
 		for i := uint32(0); i < size; i++ {
 			slot := offset + i
 			it, _ := s.ui.Item(int(slot))
 			if !it.Empty() {
-				// Consume one item from this slot per craft
+
 				st := it.Grow(-1 * timesCrafted)
 				h.setItemInSlot(protocol.StackRequestSlotInfo{
 					Container: protocol.FullContainerName{ContainerID: protocol.ContainerCraftingInput},

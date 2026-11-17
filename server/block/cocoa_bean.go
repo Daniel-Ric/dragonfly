@@ -10,17 +10,14 @@ import (
 	"github.com/go-gl/mathgl/mgl64"
 )
 
-// CocoaBean is a crop block found in jungle biomes.
 type CocoaBean struct {
 	transparent
 
-	// Facing is the direction from the cocoa bean to the log.
 	Facing cube.Direction
-	// Age is the stage of the cocoa bean's growth. 2 is fully grown.
+
 	Age int
 }
 
-// BoneMeal ...
 func (c CocoaBean) BoneMeal(pos cube.Pos, tx *world.Tx) item.BoneMealResult {
 	if c.Age == 2 {
 		return item.BoneMealResultNone
@@ -30,12 +27,10 @@ func (c CocoaBean) BoneMeal(pos cube.Pos, tx *world.Tx) item.BoneMealResult {
 	return item.BoneMealResultSmall
 }
 
-// HasLiquidDrops ...
 func (c CocoaBean) HasLiquidDrops() bool {
 	return true
 }
 
-// NeighbourUpdateTick ...
 func (c CocoaBean) NeighbourUpdateTick(pos, _ cube.Pos, tx *world.Tx) {
 	var woodType WoodType
 	switch b := tx.Block(pos.Side(c.Facing.Face())).(type) {
@@ -49,7 +44,6 @@ func (c CocoaBean) NeighbourUpdateTick(pos, _ cube.Pos, tx *world.Tx) {
 	}
 }
 
-// UseOnBlock ...
 func (c CocoaBean) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *world.Tx, user item.User, ctx *item.UseContext) bool {
 	pos, _, used := firstReplaceable(tx, pos, face, c)
 	if !used {
@@ -78,7 +72,6 @@ func (c CocoaBean) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *wo
 	return false
 }
 
-// RandomTick ...
 func (c CocoaBean) RandomTick(pos cube.Pos, tx *world.Tx, r *rand.Rand) {
 	if c.Age < 2 && r.IntN(5) == 0 {
 		c.Age++
@@ -86,7 +79,6 @@ func (c CocoaBean) RandomTick(pos cube.Pos, tx *world.Tx, r *rand.Rand) {
 	}
 }
 
-// BreakInfo ...
 func (c CocoaBean) BreakInfo() BreakInfo {
 	return newBreakInfo(0.2, alwaysHarvestable, axeEffective, func(item.Tool, []item.Enchantment) []item.Stack {
 		if c.Age == 2 {
@@ -96,27 +88,22 @@ func (c CocoaBean) BreakInfo() BreakInfo {
 	}).withBlastResistance(3)
 }
 
-// CompostChance ...
 func (CocoaBean) CompostChance() float64 {
 	return 0.65
 }
 
-// EncodeItem ...
 func (c CocoaBean) EncodeItem() (name string, meta int16) {
 	return "minecraft:cocoa_beans", 0
 }
 
-// EncodeBlock ...
 func (c CocoaBean) EncodeBlock() (name string, properties map[string]any) {
 	return "minecraft:cocoa", map[string]any{"age": int32(c.Age), "direction": int32(horizontalDirection(c.Facing))}
 }
 
-// Model ...
 func (c CocoaBean) Model() world.BlockModel {
 	return model.CocoaBean{Facing: c.Facing, Age: c.Age}
 }
 
-// allCocoaBeans ...
 func allCocoaBeans() (cocoa []world.Block) {
 	for i := cube.Direction(0); i <= 3; i++ {
 		cocoa = append(cocoa, CocoaBean{Facing: i, Age: 0})

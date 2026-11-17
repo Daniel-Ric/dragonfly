@@ -9,8 +9,6 @@ import (
 	"github.com/go-gl/mathgl/mgl64"
 )
 
-// NewEnderPearl creates an EnderPearl entity. EnderPearl is a smooth, greenish-
-// blue item used to teleport.
 func NewEnderPearl(opts world.EntitySpawnOpts, owner world.Entity) *world.EntityHandle {
 	conf := enderPearlConf
 	conf.Owner = owner.H()
@@ -25,14 +23,11 @@ var enderPearlConf = ProjectileBehaviourConfig{
 	Hit:      teleport,
 }
 
-// teleporter represents a living entity that can teleport.
 type teleporter interface {
-	// Teleport teleports the entity to the position given.
 	Teleport(pos mgl64.Vec3)
 	Living
 }
 
-// teleport teleports the owner of an Ent to a trace.Result's position.
 func teleport(e *Ent, tx *world.Tx, target trace.Result) {
 	behaviour := e.Behaviour().(*ProjectileBehaviour)
 	if behaviour.PortalTravel() {
@@ -46,7 +41,6 @@ func teleport(e *Ent, tx *world.Tx, target trace.Result) {
 	}
 }
 
-// EnderPearlType is a world.EntityType implementation for EnderPearl.
 var EnderPearlType enderPearlType
 
 type enderPearlType struct{}

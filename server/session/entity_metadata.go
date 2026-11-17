@@ -16,8 +16,6 @@ import (
 	"github.com/sandertv/gophertunnel/minecraft/protocol"
 )
 
-// parseEntityMetadata returns an entity metadata object with default values. It is equivalent to setting
-// all properties to their default values and disabling all flags.
 func (s *Session) parseEntityMetadata(e world.Entity) protocol.EntityMetadata {
 	bb := e.H().Type().BBox(e)
 	m := protocol.NewEntityMetadata()
@@ -127,14 +125,12 @@ func (s *Session) addSpecificMetadata(e any, m protocol.EntityMetadata) {
 		if pos, ok := sl.Sleeping(); ok {
 			m[protocol.EntityDataKeyBedPosition] = protocol.BlockPos{int32(pos[0]), int32(pos[1]), int32(pos[2])}
 
-			// For some reason there is no such flag in gophertunnel.
 			m.SetFlag(protocol.EntityDataKeyPlayerFlags, 1)
 		}
 	}
 	if c, ok := e.(areaEffectCloud); ok {
 		m[protocol.EntityDataKeyDataRadius] = float32(c.Radius())
 
-		// We purposely fill these in with invalid values to disable the client-sided shrinking of the cloud.
 		m[protocol.EntityDataKeyDataDuration] = int32(math.MaxInt32)
 		m[protocol.EntityDataKeyDataChangeOnPickup] = float32(math.SmallestNonzeroFloat32)
 		m[protocol.EntityDataKeyDataChangeRate] = float32(math.SmallestNonzeroFloat32)
@@ -188,9 +184,6 @@ func (s *Session) addSpecificMetadata(e any, m protocol.EntityMetadata) {
 	}
 }
 
-// nameTagState returns the public name tag of an entity, whether that name tag is shown at all distances
-// and whether the entity has a name tag at all. Entities that do not report an always show state show
-// their name tag at all distances.
 func nameTagState(e any) (string, bool, bool) {
 	alwaysShow := true
 	if a, ok := e.(alwaysShowNameTag); ok {
@@ -203,7 +196,6 @@ func nameTagState(e any) (string, bool, bool) {
 	return n.NameTag(), alwaysShow, true
 }
 
-// writeNameTagMetadata writes a name tag and its related visibility properties to metadata.
 func writeNameTagMetadata(m protocol.EntityMetadata, nameTag string, alwaysShow bool) {
 	show := nameTag != ""
 	always := show && alwaysShow

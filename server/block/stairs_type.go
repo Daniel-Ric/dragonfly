@@ -5,7 +5,6 @@ import (
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-// encodeStairsBlock encodes the provided block in to an identifier and meta value that can be used to encode the stairs.
 func encodeStairsBlock(block world.Block) string {
 	switch block := block.(type) {
 	case Andesite:
@@ -154,7 +153,6 @@ func encodeStairsBlock(block world.Block) string {
 	panic("invalid block used for stairs")
 }
 
-// StairsBlocks returns a list of all possible blocks for stairs.
 func StairsBlocks() []world.Block {
 	b := []world.Block{
 		Andesite{Polished: true},

@@ -6,15 +6,12 @@ import (
 	"github.com/df-mc/dragonfly/server/world/particle"
 )
 
-// NewEgg creates an Egg entity. Egg is as a throwable entity that can be used
-// to spawn chicks.
 func NewEgg(opts world.EntitySpawnOpts, owner world.Entity) *world.EntityHandle {
 	conf := eggConf
 	conf.Owner = owner.H()
 	return opts.New(EggType, conf)
 }
 
-// TODO: Spawn chicken(e) 12.5% of the time.
 var eggConf = ProjectileBehaviourConfig{
 	Gravity:       0.03,
 	Drag:          0.01,
@@ -22,7 +19,6 @@ var eggConf = ProjectileBehaviourConfig{
 	ParticleCount: 6,
 }
 
-// EggType is a world.EntityType implementation for Egg.
 var EggType eggType
 
 type eggType struct{}

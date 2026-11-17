@@ -2,7 +2,6 @@ package block
 
 import "github.com/df-mc/dragonfly/server/world"
 
-// encodeWallBlock encodes the provided block in to an identifier and meta value that can be used to encode the wall.
 func encodeWallBlock(block world.Block) string {
 	switch block := block.(type) {
 	case Andesite:
@@ -107,7 +106,6 @@ func encodeWallBlock(block world.Block) string {
 	panic("invalid block used for wall")
 }
 
-// WallBlocks returns a list of all possible blocks for a wall.
 func WallBlocks() []world.Block {
 	return []world.Block{
 		Andesite{},

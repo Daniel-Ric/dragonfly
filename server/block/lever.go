@@ -8,18 +8,15 @@ import (
 	"github.com/go-gl/mathgl/mgl64"
 )
 
-// Lever is a non-solid block that can provide switchable redstone power.
 type Lever struct {
 	empty
 	transparent
 	flowingWaterDisplacer
 
-	// Powered is if the lever is switched on.
 	Powered bool
-	// Facing is the face of the block that the lever is attached to.
+
 	Facing cube.Face
-	// Direction is the direction the lever is pointing. This is only used for levers that are attached on up or down
-	// faces. Currently, only North and West directions are supported due to Bedrock Edition limitations.
+
 	Direction cube.Direction
 }
 

@@ -1,83 +1,67 @@
 package block
 
-// FlowerType represents a type of flower.
 type FlowerType struct {
 	flower
 }
 
 type flower uint8
 
-// Dandelion is a dandelion flower.
 func Dandelion() FlowerType {
 	return FlowerType{0}
 }
 
-// Poppy is a poppy flower.
 func Poppy() FlowerType {
 	return FlowerType{1}
 }
 
-// BlueOrchid is a blue orchid flower.
 func BlueOrchid() FlowerType {
 	return FlowerType{2}
 }
 
-// Allium is an allium flower.
 func Allium() FlowerType {
 	return FlowerType{3}
 }
 
-// AzureBluet is an azure bluet flower.
 func AzureBluet() FlowerType {
 	return FlowerType{4}
 }
 
-// RedTulip is a red tulip flower.
 func RedTulip() FlowerType {
 	return FlowerType{5}
 }
 
-// OrangeTulip is an orange tulip flower.
 func OrangeTulip() FlowerType {
 	return FlowerType{6}
 }
 
-// WhiteTulip is a white tulip flower.
 func WhiteTulip() FlowerType {
 	return FlowerType{7}
 }
 
-// PinkTulip is a pink tulip flower.
 func PinkTulip() FlowerType {
 	return FlowerType{8}
 }
 
-// OxeyeDaisy is an oxeye daisy flower.
 func OxeyeDaisy() FlowerType {
 	return FlowerType{9}
 }
 
-// Cornflower is a cornflower flower.
 func Cornflower() FlowerType {
 	return FlowerType{10}
 }
 
-// LilyOfTheValley is a lily of the valley flower.
 func LilyOfTheValley() FlowerType {
 	return FlowerType{11}
 }
 
-// WitherRose is a wither rose flower.
 func WitherRose() FlowerType {
 	return FlowerType{12}
 }
 
-// Uint8 returns the flower as a uint8.
 func (f flower) Uint8() uint8 {
 	return uint8(f)
 }
 
-// Name ...
 func (f flower) Name() string {
 	switch f {
 	case 0:
@@ -110,7 +94,6 @@ func (f flower) Name() string {
 	panic("unknown flower type")
 }
 
-// String ...
 func (f flower) String() string {
 	switch f {
 	case 0:
@@ -143,7 +126,6 @@ func (f flower) String() string {
 	panic("unknown flower type")
 }
 
-// FlowerTypes ...
 func FlowerTypes() []FlowerType {
 	return []FlowerType{Dandelion(), Poppy(), BlueOrchid(), Allium(), AzureBluet(), RedTulip(), OrangeTulip(), WhiteTulip(), PinkTulip(), OxeyeDaisy(), Cornflower(), LilyOfTheValley(), WitherRose()}
 }

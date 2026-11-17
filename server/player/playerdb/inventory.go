@@ -6,20 +6,16 @@ import (
 	"github.com/sandertv/gophertunnel/minecraft/nbt"
 )
 
-// InventoryData is a struct that contains all data of the player inventories.
 type InventoryData struct {
-	// Items contains all the items in the player's main inventory.
-	// This excludes armour and offhand.
 	Items []item.Stack
-	// Boots, Leggings, Chestplate, Helmet are armour pieces that belong to the slot corresponding to the name.
+
 	Boots      item.Stack
 	Leggings   item.Stack
 	Chestplate item.Stack
 	Helmet     item.Stack
-	// OffHand is what the player is carrying in their non-main hand, like a shield or arrows.
+
 	OffHand item.Stack
-	// MainHandSlot saves the slot in the hotbar that the player is currently switched to.
-	// Should be between 0-8.
+
 	MainHandSlot uint32
 }
 

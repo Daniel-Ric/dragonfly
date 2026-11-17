@@ -24,12 +24,11 @@ func (l *sessionList) Add(s *Session) {
 	defer l.mu.Unlock()
 
 	for _, other := range l.s {
-		// Show all sessions to the new session and the new session to all
-		// existing sessions.
+
 		l.sendSessionTo(s, other)
 		l.sendSessionTo(other, s)
 	}
-	// Show the new session to itself.
+
 	l.sendSessionTo(s, s)
 	l.s = append(l.s, s)
 }
@@ -105,7 +104,6 @@ func (l *sessionList) unsendSessionFrom(s, from *Session) {
 	})
 }
 
-// skinToProtocol converts a skin to its protocol representation.
 func skinToProtocol(s skin.Skin) protocol.Skin {
 	var animations []protocol.SkinAnimation
 	for _, animation := range s.Animations {
@@ -149,7 +147,7 @@ func skinToProtocol(s skin.Skin) protocol.Skin {
 		CapeID:                    uuid.New().String(),
 		FullID:                    fullID,
 		Animations:                animations,
-		Trusted:                   true,
+		Trusted:                   protocol.Option(true),
 		OverrideAppearance:        true,
 		GeometryDataEngineVersion: []byte(protocol.CurrentVersion),
 	}

@@ -7,7 +7,6 @@ import (
 	"github.com/df-mc/dragonfly/server/world/sound"
 )
 
-// Glowstone is commonly found on the ceiling of the nether dimension.
 type Glowstone struct {
 	solid
 }
@@ -16,7 +15,6 @@ func (g Glowstone) Instrument() sound.Instrument {
 	return sound.Pling()
 }
 
-// CanRedstoneWireStepDown keeps dust from stepping down over glowstone despite its solid top face.
 func (Glowstone) CanRedstoneWireStepDown(cube.Pos, cube.Pos, world.BlockSource) bool {
 	return false
 }

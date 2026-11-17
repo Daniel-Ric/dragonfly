@@ -20,7 +20,6 @@ var (
 	vanillaPotionData []byte
 )
 
-// shapedRecipe is a recipe that must be crafted in a specific shape.
 type shapedRecipe struct {
 	Input    inputItems  `nbt:"input"`
 	Output   outputItems `nbt:"output"`
@@ -30,7 +29,6 @@ type shapedRecipe struct {
 	Priority int32       `nbt:"priority"`
 }
 
-// shapelessRecipe is a recipe that may be crafted without a strict shape.
 type shapelessRecipe struct {
 	Input    inputItems  `nbt:"input"`
 	Output   outputItems `nbt:"output"`
@@ -38,23 +36,18 @@ type shapelessRecipe struct {
 	Priority int32       `nbt:"priority"`
 }
 
-// potionRecipe is a recipe that may be crafted in a brewing stand.
 type potionRecipe struct {
 	Input   inputItem  `nbt:"input"`
 	Reagent inputItem  `nbt:"reagent"`
 	Output  outputItem `nbt:"output"`
 }
 
-// potionContainerChangeRecipe is a recipe that may be crafted in a brewing stand.
 type potionContainerChangeRecipe struct {
 	Input   string    `nbt:"input"`
 	Reagent inputItem `nbt:"reagent"`
 	Output  string    `nbt:"output"`
 }
 
-// registerVanilla can be called to register all vanilla recipes from the generated data files.
-// noinspection GoUnusedFunction
-//
 //lint:ignore U1000 Function is used through compiler directives.
 func registerVanilla() {
 	var craftingRecipes struct {
@@ -79,7 +72,7 @@ func registerVanilla() {
 		input, ok := s.Input.Items()
 		output, okTwo := s.Output.Stacks()
 		if !ok || !okTwo {
-			// This can be expected to happen, as some recipes contain blocks or items that aren't currently implemented.
+
 			continue
 		}
 		Register(UserDataShapeless{recipe{
@@ -94,7 +87,7 @@ func registerVanilla() {
 		input, ok := s.Input.Items()
 		output, okTwo := s.Output.Stacks()
 		if !ok || !okTwo {
-			// This can be expected to happen, as some recipes contain blocks or items that aren't currently implemented.
+
 			continue
 		}
 		Register(Shapeless{recipe{
@@ -109,7 +102,7 @@ func registerVanilla() {
 		input, ok := s.Input.Items()
 		output, okTwo := s.Output.Stacks()
 		if !ok || !okTwo {
-			// This can be expected to happen - refer to the comment above.
+
 			continue
 		}
 		Register(Shaped{
@@ -132,7 +125,7 @@ func registerVanilla() {
 		input, ok := s.Input.Items()
 		output, okTwo := s.Output.Stacks()
 		if !ok || !okTwo {
-			// This can be expected to happen - refer to the comment above.
+
 			continue
 		}
 		Register(SmithingTransform{recipe{
@@ -151,7 +144,7 @@ func registerVanilla() {
 	for _, s := range smithingTrimRecipes {
 		input, ok := s.Input.Items()
 		if !ok {
-			// This can be expected to happen - refer to the comment above.
+
 			continue
 		}
 		Register(SmithingTrim{recipe{
@@ -175,7 +168,7 @@ func registerVanilla() {
 		reagent, okTwo := r.Reagent.Item()
 		output, okThree := r.Output.Stack()
 		if !ok || !okTwo || !okThree {
-			// This can be expected to happen - refer to the comment above.
+
 			continue
 		}
 
@@ -191,7 +184,7 @@ func registerVanilla() {
 		reagent, okTwo := c.Reagent.Item()
 		output, okThree := world.ItemByName(c.Output, 0)
 		if !ok || !okTwo || !okThree {
-			// This can be expected to happen - refer to the comment above.
+
 			continue
 		}
 
@@ -202,6 +195,5 @@ func registerVanilla() {
 		}})
 	}
 
-	// Register dynamic recipes
 	RegisterDynamic(NewDecoratedPotRecipe())
 }

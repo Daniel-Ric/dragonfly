@@ -9,16 +9,13 @@ import (
 	"github.com/go-gl/mathgl/mgl64"
 )
 
-// SugarCane is a plant block that generates naturally near water.
 type SugarCane struct {
 	empty
 	transparent
 
-	// Age is the growth state of sugar cane. Values range from 0 to 15.
 	Age int
 }
 
-// UseOnBlock ensures the placement of the block is OK.
 func (c SugarCane) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *world.Tx, user item.User, ctx *item.UseContext) (used bool) {
 	pos, _, used = firstReplaceable(tx, pos, face, c)
 	if !used {
@@ -32,14 +29,12 @@ func (c SugarCane) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *wo
 	return placed(ctx)
 }
 
-// NeighbourUpdateTick ...
 func (c SugarCane) NeighbourUpdateTick(pos, _ cube.Pos, tx *world.Tx) {
 	if !c.canGrowHere(pos, tx, true) {
 		breakBlock(c, pos, tx)
 	}
 }
 
-// RandomTick ...
 func (c SugarCane) RandomTick(pos cube.Pos, tx *world.Tx, _ *rand.Rand) {
 	if !c.canGrowHere(pos, tx, true) {
 		breakBlock(c, pos, tx)
@@ -63,7 +58,6 @@ func (c SugarCane) RandomTick(pos cube.Pos, tx *world.Tx, _ *rand.Rand) {
 	tx.SetBlock(pos, c, nil)
 }
 
-// BoneMeal ...
 func (c SugarCane) BoneMeal(pos cube.Pos, tx *world.Tx) item.BoneMealResult {
 	for _, ok := tx.Block(pos.Side(cube.FaceDown)).(SugarCane); ok; _, ok = tx.Block(pos.Side(cube.FaceDown)).(SugarCane) {
 		pos = pos.Side(cube.FaceDown)
@@ -79,7 +73,6 @@ func (c SugarCane) BoneMeal(pos cube.Pos, tx *world.Tx) item.BoneMealResult {
 	return item.BoneMealResultNone
 }
 
-// canGrowHere implements logic to check if sugar cane can live/grow here.
 func (c SugarCane) canGrowHere(pos cube.Pos, tx *world.Tx, recursive bool) bool {
 	if _, ok := tx.Block(pos.Side(cube.FaceDown)).(SugarCane); ok && recursive {
 		return c.canGrowHere(pos.Side(cube.FaceDown), tx, recursive)
@@ -97,27 +90,22 @@ func (c SugarCane) canGrowHere(pos cube.Pos, tx *world.Tx, recursive bool) bool 
 	return false
 }
 
-// HasLiquidDrops ...
 func (c SugarCane) HasLiquidDrops() bool {
 	return true
 }
 
-// BreakInfo ...
 func (c SugarCane) BreakInfo() BreakInfo {
 	return newBreakInfo(0, alwaysHarvestable, nothingEffective, oneOf(c))
 }
 
-// EncodeItem ...
 func (c SugarCane) EncodeItem() (name string, meta int16) {
 	return "minecraft:sugar_cane", 0
 }
 
-// EncodeBlock ...
 func (c SugarCane) EncodeBlock() (name string, properties map[string]any) {
 	return "minecraft:reeds", map[string]any{"age": int32(c.Age)}
 }
 
-// allSugarCane returns all possible states of a sugar cane block.
 func allSugarCane() (b []world.Block) {
 	for i := 0; i < 16; i++ {
 		b = append(b, SugarCane{Age: i})

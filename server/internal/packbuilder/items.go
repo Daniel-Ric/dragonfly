@@ -9,11 +9,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	_ "unsafe" // Imported for compiler directives.
+	_ "unsafe"
 )
 
-// buildItems builds all the item-related files for the resource pack. This includes textures, language
-// entries and item atlas.
 func buildItems(dir string) (count int, lang []string) {
 	if err := os.Mkdir(filepath.Join(dir, "items"), os.ModePerm); err != nil {
 		panic(err)
@@ -43,7 +41,6 @@ func buildItems(dir string) (count int, lang []string) {
 	return
 }
 
-// buildItemTexture creates a PNG file for the item from the provided image and name and writes it to the pack.
 func buildItemTexture(dir, name string, img image.Image) {
 	texture, err := os.Create(filepath.Join(dir, "textures/items", name+".png"))
 	if err != nil {
@@ -58,7 +55,6 @@ func buildItemTexture(dir, name string, img image.Image) {
 	}
 }
 
-// buildItemAtlas creates the identifier to texture mapping and writes it to the pack.
 func buildItemAtlas(dir string, atlas map[string]any) {
 	b, err := json.Marshal(atlas)
 	if err != nil {

@@ -4,102 +4,82 @@ type SmithingTemplateType struct {
 	smithingTemplateType
 }
 
-// TemplateNetheriteUpgrade returns the Netherite Upgrade Template
 func TemplateNetheriteUpgrade() SmithingTemplateType {
 	return SmithingTemplateType{0}
 }
 
-// TemplateSentry returns the Sentry Template.
 func TemplateSentry() SmithingTemplateType {
 	return SmithingTemplateType{1}
 }
 
-// TemplateVex returns the Vex Template.
 func TemplateVex() SmithingTemplateType {
 	return SmithingTemplateType{2}
 }
 
-// TemplateWild returns the Wild Template.
 func TemplateWild() SmithingTemplateType {
 	return SmithingTemplateType{3}
 }
 
-// TemplateCoast returns the Coast Template.
 func TemplateCoast() SmithingTemplateType {
 	return SmithingTemplateType{4}
 }
 
-// TemplateDune returns the Dune Template.
 func TemplateDune() SmithingTemplateType {
 	return SmithingTemplateType{5}
 }
 
-// TemplateWayFinder returns the WayFinder Template.
 func TemplateWayFinder() SmithingTemplateType {
 	return SmithingTemplateType{6}
 }
 
-// TemplateRaiser returns the Raiser Template.
 func TemplateRaiser() SmithingTemplateType {
 	return SmithingTemplateType{7}
 }
 
-// TemplateShaper returns the Shaper Template.
 func TemplateShaper() SmithingTemplateType {
 	return SmithingTemplateType{8}
 }
 
-// TemplateHost returns the Host Template.
 func TemplateHost() SmithingTemplateType {
 	return SmithingTemplateType{9}
 }
 
-// TemplateWard returns the Ward Template.
 func TemplateWard() SmithingTemplateType {
 	return SmithingTemplateType{10}
 }
 
-// TemplateSilence returns the Silence Template.
 func TemplateSilence() SmithingTemplateType {
 	return SmithingTemplateType{11}
 }
 
-// TemplateTide returns the Tide Template.
 func TemplateTide() SmithingTemplateType {
 	return SmithingTemplateType{12}
 }
 
-// TemplateSnout returns the Snout Template.
 func TemplateSnout() SmithingTemplateType {
 	return SmithingTemplateType{13}
 }
 
-// TemplateRib returns the Rib Template.
 func TemplateRib() SmithingTemplateType {
 	return SmithingTemplateType{14}
 }
 
-// TemplateEye returns the Eye Template.
 func TemplateEye() SmithingTemplateType {
 	return SmithingTemplateType{15}
 }
 
-// TemplateSpire returns the Spire Template.
 func TemplateSpire() SmithingTemplateType {
 	return SmithingTemplateType{16}
 }
 
-// TemplateFlow returns the Flow Template.
 func TemplateFlow() SmithingTemplateType {
 	return SmithingTemplateType{17}
 }
 
-// TemplateBolt returns the Bolt Template.
 func TemplateBolt() SmithingTemplateType {
 	return SmithingTemplateType{18}
 }
 
-// SmithingTemplates returns all the ArmourSmithingTemplates
 func SmithingTemplates() []SmithingTemplateType {
 	return []SmithingTemplateType{
 		TemplateNetheriteUpgrade(),
@@ -126,7 +106,6 @@ func SmithingTemplates() []SmithingTemplateType {
 
 type smithingTemplateType uint8
 
-// String ...
 func (s smithingTemplateType) String() string {
 	switch s {
 	case 0:
@@ -172,7 +151,6 @@ func (s smithingTemplateType) String() string {
 	panic("should never happen")
 }
 
-// smithingTemplateFromString returns an armour smithing template based on a string.
 func smithingTemplateFromString(name string) (SmithingTemplateType, bool) {
 	switch name {
 	case "netherite_upgrade":

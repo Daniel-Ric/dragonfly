@@ -17,7 +17,6 @@ import (
 	"golang.org/x/text/language"
 )
 
-// Config holds options that a Player can be created with.
 type Config struct {
 	Session  *session.Session
 	Skin     skin.Skin
@@ -49,8 +48,6 @@ type Config struct {
 	Effects                []effect.Effect
 }
 
-// Apply applies fields from a Config to a world.EntityData, filling out empty
-// fields with reasonable defaults.
 func (cfg Config) Apply(data *world.EntityData) {
 	conf := fillDefaults(cfg)
 
@@ -64,7 +61,7 @@ func (cfg Config) Apply(data *world.EntityData) {
 		offHand:             conf.OffHand,
 		armour:              conf.Armour,
 		hunger:              newHungerManager(),
-		health:              entity.NewHealthManager(conf.Health, conf.MaxHealth), // 20, 20
+		health:              entity.NewHealthManager(conf.Health, conf.MaxHealth),
 		experience:          entity.NewExperienceManager(),
 		effects:             entity.NewEffectManager(conf.Effects...),
 		locale:              conf.Locale,
@@ -91,14 +88,14 @@ func (cfg Config) Apply(data *world.EntityData) {
 	playerUUID := conf.UUID
 	pdata.portalTravel = &entity.PortalTravelComputer{
 		Instantaneous: func(_, target world.Dimension) bool {
-			// End travel is always instant regardless of game mode; End portals target the End in either direction.
+
 			return pdata.gameMode.InstantPortalTravel() || target == world.End
 		},
 		Teleport: func(e entity.Traveller, pos mgl64.Vec3) {
 			e.(*Player).forceTeleport(pos)
 		},
 		SpawnPoint: func(tx *world.Tx) mgl64.Vec3 {
-			// Use the player's spawn only while its bed still exists and is unobstructed, like respawning.
+
 			pos := tx.World().PlayerSpawn(playerUUID)
 			if b, ok := tx.Block(pos).(block.Bed); ok && b.CanRespawnOn() {
 				if safe, ok := b.SafeSpawn(pos, tx); ok {
@@ -108,7 +105,7 @@ func (cfg Config) Apply(data *world.EntityData) {
 			return tx.World().Spawn().Vec3Middle()
 		},
 		Player: true,
-		// Only players create a portal at the destination when no linked portal exists.
+
 		CreatePortal: true,
 	}
 	pdata.hunger.foodLevel, pdata.hunger.foodTick, pdata.hunger.exhaustionLevel, pdata.hunger.saturationLevel = conf.Food, conf.FoodTick, conf.Exhaustion, conf.Saturation
@@ -116,7 +113,6 @@ func (cfg Config) Apply(data *world.EntityData) {
 	data.Data = pdata
 }
 
-// fillDefaults fills empty fields in a Config with reasonable default values.
 func fillDefaults(conf Config) Config {
 	if (conf.Locale == language.Tag{}) {
 		conf.Locale = language.BritishEnglish

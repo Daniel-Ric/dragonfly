@@ -11,22 +11,18 @@ import (
 	"time"
 )
 
-// SplashableBlock is a block that can be splashed with a splash bottle.
 type SplashableBlock interface {
 	world.Block
-	// Splash is called when a water bottle splashes onto a block.
+
 	Splash(tx *world.Tx, pos cube.Pos)
 }
 
-// SplashableEntity is an entity that can be splashed with a splash bottle.
 type SplashableEntity interface {
 	world.Entity
-	// Splash is called when a water bottle splashes onto an entity.
+
 	Splash(tx *world.Tx, pos mgl64.Vec3)
 }
 
-// potionSplash returns a function that creates a potion splash with a specific
-// duration multiplier and potion type.
 func potionSplash(durMul float64, pot potion.Potion, linger bool) func(e *Ent, tx *world.Tx, res trace.Result) {
 	return func(e *Ent, tx *world.Tx, res trace.Result) {
 		pos := e.Position()
@@ -88,7 +84,7 @@ func potionSplash(durMul float64, pot potion.Potion, linger bool) func(e *Ent, t
 					b.Splash(tx, resultPos)
 				}
 			case trace.EntityResult:
-				// TODO: Damage endermen, blazes, striders and snow golems when implemented and rehydrate axolotls.
+
 			}
 
 			for otherE := range filterLiving(tx.EntitiesWithin(box.GrowVec3(mgl64.Vec3{8.25, 4.25, 8.25}))) {

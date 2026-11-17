@@ -14,19 +14,14 @@ import (
 	"time"
 )
 
-// Chest is a container block which may be used to store items. Chests may also be paired to create a bigger
-// single container.
-// The empty value of Chest is not valid. It must be created using block.NewChest().
 type Chest struct {
 	chest
 	transparent
 	bass
 	sourceWaterDisplacer
 
-	// Facing is the direction that the chest is facing.
 	Facing cube.Direction
-	// CustomName is the custom name of the chest. This name is displayed when the chest is opened, and may
-	// include colour codes.
+
 	CustomName string
 
 	paired       bool
@@ -38,7 +33,6 @@ type Chest struct {
 	viewers   map[ContainerViewer]struct{}
 }
 
-// NewChest creates a new initialised chest. The inventory is properly initialised.
 func NewChest() Chest {
 	c := Chest{
 		viewerMu: new(sync.RWMutex),
@@ -62,16 +56,11 @@ func (c Chest) ContainerSize() int {
 	return 27
 }
 
-// Inventory returns the inventory of the chest. The size of the inventory will be 27 or 54, depending on
-// whether the chest is single or double.
 func (c Chest) Inventory(tx *world.Tx, pos cube.Pos) *inventory.Inventory {
 	inv, _ := c.tryPair(tx, pos)
 	return inv
 }
 
-// tryPair attempts to pair the inventories of this chest with a potential
-// paired chest next to it. The (shared) inventory is returned and a bool is
-// returned indicating if the chest changed its pairing state.
 func (c Chest) tryPair(tx *world.Tx, pos cube.Pos) (*inventory.Inventory, bool) {
 	if c.paired {
 		if c.pairInv == nil {
@@ -89,18 +78,15 @@ func (c Chest) tryPair(tx *world.Tx, pos cube.Pos) (*inventory.Inventory, bool) 
 	return c.inventory, false
 }
 
-// WithName returns the chest after applying a specific name to the block.
 func (c Chest) WithName(a ...any) world.Item {
 	c.CustomName = strings.TrimSuffix(fmt.Sprintln(a...), "\n")
 	return c
 }
 
-// SideClosed ...
 func (Chest) SideClosed(cube.Pos, cube.Pos, *world.Tx) bool {
 	return false
 }
 
-// open opens the chest, displaying the animation and playing a sound.
 func (c Chest) open(tx *world.Tx, pos cube.Pos) {
 	for _, v := range tx.Viewers(pos.Vec3()) {
 		if c.paired {
@@ -111,7 +97,6 @@ func (c Chest) open(tx *world.Tx, pos cube.Pos) {
 	tx.PlaySound(pos.Vec3Centre(), sound.ChestOpen{})
 }
 
-// close closes the chest, displaying the animation and playing a sound.
 func (c Chest) close(tx *world.Tx, pos cube.Pos) {
 	for _, v := range tx.Viewers(pos.Vec3()) {
 		if c.paired {
@@ -122,7 +107,6 @@ func (c Chest) close(tx *world.Tx, pos cube.Pos) {
 	tx.PlaySound(pos.Vec3Centre(), sound.ChestClose{})
 }
 
-// AddViewer adds a viewer to the chest, so that it is updated whenever the inventory of the chest is changed.
 func (c Chest) AddViewer(v ContainerViewer, tx *world.Tx, pos cube.Pos) {
 	if _, changed := c.tryPair(tx, pos); changed {
 		c = tx.Block(pos).(Chest)
@@ -135,8 +119,6 @@ func (c Chest) AddViewer(v ContainerViewer, tx *world.Tx, pos cube.Pos) {
 	c.viewers[v] = struct{}{}
 }
 
-// RemoveViewer removes a viewer from the chest, so that slot updates in the inventory are no longer sent to
-// it.
 func (c Chest) RemoveViewer(v ContainerViewer, tx *world.Tx, pos cube.Pos) {
 	if _, changed := c.tryPair(tx, pos); changed {
 		c = tx.Block(pos).(Chest)
@@ -152,7 +134,6 @@ func (c Chest) RemoveViewer(v ContainerViewer, tx *world.Tx, pos cube.Pos) {
 	}
 }
 
-// Activate ...
 func (c Chest) Activate(pos cube.Pos, _ cube.Face, tx *world.Tx, u item.User, _ *item.UseContext) bool {
 	if opener, ok := u.(ContainerOpener); ok {
 		if c.paired {
@@ -168,17 +149,15 @@ func (c Chest) Activate(pos cube.Pos, _ cube.Face, tx *world.Tx, u item.User, _ 
 	return false
 }
 
-// UseOnBlock ...
 func (c Chest) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *world.Tx, user item.User, ctx *item.UseContext) (used bool) {
 	pos, _, used = firstReplaceable(tx, pos, face, c)
 	if !used {
 		return
 	}
-	//noinspection GoAssignmentToReceiver
+
 	c = NewChest()
 	c.Facing = user.Rotation().Direction().Opposite()
 
-	// Check both sides of the chest to see if it is possible to pair with another chest.
 	for _, dir := range []cube.Direction{c.Facing.RotateLeft(), c.Facing.RotateRight()} {
 		if ch, pair, ok := c.pair(tx, pos, pos.Side(dir.Face())); ok {
 			place(tx, pos, ch, user, ctx)
@@ -191,7 +170,6 @@ func (c Chest) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *world.
 	return placed(ctx)
 }
 
-// BreakInfo ...
 func (c Chest) BreakInfo() BreakInfo {
 	return newBreakInfo(2.5, alwaysHarvestable, axeEffective, oneOf(c)).withBreakHandler(func(pos cube.Pos, tx *world.Tx, u item.User) {
 		if c.paired {
@@ -208,22 +186,18 @@ func (c Chest) BreakInfo() BreakInfo {
 	})
 }
 
-// FuelInfo ...
 func (Chest) FuelInfo() item.FuelInfo {
 	return newFuelInfo(time.Second * 15)
 }
 
-// FlammabilityInfo ...
 func (c Chest) FlammabilityInfo() FlammabilityInfo {
 	return newFlammabilityInfo(0, 0, true)
 }
 
-// Paired returns whether the chest is paired with another chest.
 func (c Chest) Paired() bool {
 	return c.paired
 }
 
-// pair pairs this chest with the given chest position.
 func (c Chest) pair(tx *world.Tx, pos, pairPos cube.Pos) (ch, pair Chest, ok bool) {
 	pair, ok = tx.Block(pairPos).(Chest)
 	if !ok || c.Facing != pair.Facing || pair.paired && (pair.pairX != pos[0] || pair.pairZ != pos[2]) {
@@ -260,7 +234,6 @@ func (c Chest) pair(tx *world.Tx, pos, pairPos cube.Pos) (ch, pair Chest, ok boo
 	return c, pair, true
 }
 
-// unpair unpairs this chest from the chest it is currently paired with.
 func (c Chest) unpair(tx *world.Tx, pos cube.Pos) (ch, pair Chest, ok bool) {
 	if !c.paired {
 		return c, Chest{}, false
@@ -296,15 +269,13 @@ func (c Chest) unpair(tx *world.Tx, pos cube.Pos) (ch, pair Chest, ok bool) {
 	return c, pair, true
 }
 
-// pairPos returns the position of the chest that this chest is paired with.
 func (c Chest) pairPos(pos cube.Pos) cube.Pos {
 	return cube.Pos{c.pairX, pos[1], c.pairZ}
 }
 
-// DecodeNBT ...
 func (c Chest) DecodeNBT(data map[string]any) any {
 	facing := c.Facing
-	//noinspection GoAssignmentToReceiver
+
 	c = NewChest()
 	c.Facing = facing
 	c.CustomName = nbtconv.String(data, "CustomName")
@@ -324,11 +295,10 @@ func (c Chest) DecodeNBT(data map[string]any) any {
 	return c
 }
 
-// EncodeNBT ...
 func (c Chest) EncodeNBT() map[string]any {
 	if c.inventory == nil {
 		facing, customName := c.Facing, c.CustomName
-		//noinspection GoAssignmentToReceiver
+
 		c = NewChest()
 		c.Facing, c.CustomName = facing, customName
 	}
@@ -347,17 +317,14 @@ func (c Chest) EncodeNBT() map[string]any {
 	return m
 }
 
-// EncodeItem ...
 func (Chest) EncodeItem() (name string, meta int16) {
 	return "minecraft:chest", 0
 }
 
-// EncodeBlock ...
 func (c Chest) EncodeBlock() (name string, properties map[string]any) {
 	return "minecraft:chest", map[string]any{"minecraft:cardinal_direction": c.Facing.String()}
 }
 
-// allChests ...
 func allChests() (chests []world.Block) {
 	for _, direction := range cube.Directions() {
 		chests = append(chests, Chest{Facing: direction})

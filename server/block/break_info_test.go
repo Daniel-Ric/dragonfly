@@ -9,8 +9,6 @@ import (
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-// TestBreakDuration verifies the Bedrock Edition breaking calculation against the reference values
-// documented at https://minecraft.wiki/w/Breaking#Calculation.
 func TestBreakDuration(t *testing.T) {
 	diamondPick := item.NewStack(item.Pickaxe{Tier: item.ToolTierDiamond}, 1)
 	efficiencyDiamondPick := diamondPick.WithEnchantments(item.NewEnchantment(enchantment.Efficiency, 3))
@@ -100,8 +98,6 @@ func TestBreakDuration(t *testing.T) {
 	}
 }
 
-// TestBreaksInstantly verifies that BreaksInstantly reports an instant break only for zero-hardness blocks,
-// not for positive-hardness blocks that merely break within one tick due to a fast tool.
 func TestBreaksInstantly(t *testing.T) {
 	tests := []struct {
 		name  string

@@ -10,7 +10,6 @@ import (
 	"github.com/df-mc/goleveldb/leveldb"
 )
 
-// blocksWithin implements Tx.BlocksWithin. It must only be called during a transaction.
 func (w *World) blocksWithin(pos cube.Pos, radius int, blocks ...Block) iter.Seq[cube.Pos] {
 	return func(yield func(cube.Pos) bool) {
 		if radius <= 0 || len(blocks) == 0 {
@@ -21,7 +20,6 @@ func (w *World) blocksWithin(pos cube.Pos, radius int, blocks ...Block) iter.Seq
 			targets = append(targets, w.conf.Blocks.BlockRuntimeID(b))
 		}
 
-		// Horizontal bounds of the search: min inclusive, max exclusive.
 		minX, minZ := pos.X()-radius, pos.Z()-radius
 		maxX, maxZ := pos.X()+radius, pos.Z()+radius
 
@@ -38,7 +36,7 @@ func (w *World) blocksWithin(pos cube.Pos, radius int, blocks ...Block) iter.Seq
 					col, err := w.conf.Provider.LoadColumn(chunkPos, w.conf.Dim)
 					if err != nil {
 						if !errors.Is(err, leveldb.ErrNotFound) && !logged {
-							// Log only the first error: a systemic provider failure would otherwise log once per chunk.
+
 							w.conf.Log.Error("blocks within: "+err.Error(), "X", chunkX, "Z", chunkZ)
 							logged = true
 						}
@@ -54,11 +52,9 @@ func (w *World) blocksWithin(pos cube.Pos, radius int, blocks ...Block) iter.Seq
 	}
 }
 
-// yieldMatchingBlocks yields the positions of blocks in the primary layer of a chunk that match one of the target
-// runtime IDs and fall within the horizontal bounds passed. It returns false if the iteration was stopped.
 func yieldMatchingBlocks(yield func(cube.Pos) bool, chunkPos ChunkPos, c *chunk.Chunk, targets []uint32, minX, minZ, maxX, maxZ int) bool {
 	baseX, baseZ := int(chunkPos.X())<<4, int(chunkPos.Z())<<4
-	// Clip the block iteration bounds to the search area once per chunk.
+
 	x0, x1 := max(minX-baseX, 0), min(maxX-baseX, 16)
 	z0, z1 := max(minZ-baseZ, 0), min(maxZ-baseZ, 16)
 	for i, sub := range c.Sub() {
@@ -91,7 +87,6 @@ func yieldMatchingBlocks(yield func(cube.Pos) bool, chunkPos ChunkPos, c *chunk.
 	return true
 }
 
-// matchingPaletteIndices returns the indices in the palette that hold one of the target runtime IDs.
 func matchingPaletteIndices(palette *chunk.Palette, targets []uint32) []uint16 {
 	var indices []uint16
 	for i := 0; i < palette.Len(); i++ {

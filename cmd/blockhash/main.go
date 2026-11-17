@@ -76,7 +76,6 @@ type hashBuilder struct {
 	names       []string
 }
 
-// sortNames sorts the names of the blockFields map and stores them in a slice.
 func (b *hashBuilder) sortNames() {
 	b.names = make([]string, 0, len(b.blockFields))
 	for name := range b.blockFields {
@@ -87,7 +86,6 @@ func (b *hashBuilder) sortNames() {
 	})
 }
 
-// writePackage writes the package at the top of the file.
 func (b *hashBuilder) writePackage(w io.Writer) {
 	if _, err := fmt.Fprintf(w, packageFormat, b.pkg.Name); err != nil {
 		log.Fatalln(err)
@@ -97,7 +95,6 @@ func (b *hashBuilder) writePackage(w io.Writer) {
 	}
 }
 
-// writeConstants writes hash constants for every block to a file.
 func (b *hashBuilder) writeConstants(w io.Writer) {
 	if _, err := fmt.Fprintln(w, "const ("); err != nil {
 		log.Fatalln(err)
@@ -134,7 +131,6 @@ func (b *hashBuilder) writeNextHash(w io.Writer) {
 	}
 }
 
-// writeBlockHash writes the registry-independent hash used for material blocks.
 func (b *hashBuilder) writeBlockHash(w io.Writer) {
 	const helper = `
 // hashBlock packs a material block's type and state into the 32 bits reserved by generated hashes.
@@ -180,8 +176,7 @@ func (b *hashBuilder) writeMethods(w io.Writer) {
 		for _, field := range fields {
 			for _, fieldName := range field.Names {
 				if !bytes.Contains(body, []byte(fieldName.Name)) {
-					// Field was not used in the EncodeBlock method, so we can assume it's not a property and thus
-					// should not be in the Hash method.
+
 					continue
 				}
 				if !fieldName.IsExported() {
@@ -199,7 +194,7 @@ func (b *hashBuilder) writeMethods(w io.Writer) {
 				}
 				str, v := b.ftype(name, recvName+"."+fieldName.Name, field.Type, directives)
 				if v == 0 {
-					// Assume this field is not used in the hash.
+
 					continue
 				}
 
@@ -219,7 +214,7 @@ func (b *hashBuilder) writeMethods(w io.Writer) {
 			}
 		}
 		if bitSize == 0 {
-			// No need to have a receiver name if we don't use any of the fields of the block.
+
 			recvName = ""
 		}
 
@@ -246,7 +241,7 @@ func (b *hashBuilder) ftype(structName, s string, expr ast.Expr, directives map[
 	case *ast.SelectorExpr:
 		name = t.Sel.Name
 	case *ast.StarExpr:
-		return "", 0 // Ignore this field
+		return "", 0
 	default:
 		log.Fatalf("unknown field type %#v\n", expr)
 		return "", 0
@@ -273,10 +268,10 @@ func (b *hashBuilder) ftype(structName, s string, expr ast.Expr, directives map[
 	case "FireConnections":
 		return "uint64(" + s + ".Uint8())", 5
 	case "WireConnections":
-		// Four sides with three connections each make 81 combinations.
+
 		return "uint64(" + s + ".Uint8())", 7
 	case "WoodType", "LeavesType", "FlowerType", "DoubleFlowerType", "Colour":
-		// Assuming these were all based on metadata, it should be safe to assume a bit size of 4 for this.
+
 		return "uint64(" + s + ".Uint8())", 4
 	case "SaplingType":
 		return "uint64(" + s + ".Uint8())", 4
@@ -315,8 +310,7 @@ func (b *hashBuilder) readFuncs(pkg *packages.Package) {
 
 func (b *hashBuilder) readFuncDecls(node ast.Node) bool {
 	if fun, ok := node.(*ast.FuncDecl); ok {
-		// If the function is called 'EncodeBlock' and the receiver is not nil, meaning the function is a method, this
-		// is an implementation of the world.Block interface.
+
 		if fun.Name.Name == "EncodeBlock" && fun.Recv != nil {
 			b.funcs[fun.Recv.List[0].Type.(*ast.Ident).Name] = fun
 		}
@@ -341,15 +335,15 @@ func (b *hashBuilder) resolveAliases() {
 func (b *hashBuilder) findFields(structName string) []*ast.Field {
 	for {
 		if fields, ok := b.fields[structName]; ok {
-			// Alias found in the fields map, so it referred to a struct directly.
+
 			return fields
 		}
 		if nested, ok := b.aliases[structName]; ok {
-			// The alias itself was an alias, so continue with the next.
+
 			structName = nested
 			continue
 		}
-		// Neither an alias nor a struct: Break as this isn't going to go anywhere.
+
 		return nil
 	}
 }
@@ -357,19 +351,17 @@ func (b *hashBuilder) findFields(structName string) []*ast.Field {
 func (b *hashBuilder) resolveEmbedded() {
 	for name, fields := range b.fields {
 		if _, ok := b.handled[name]; ok {
-			// Don't handle if a previous run already handled this struct.
+
 			continue
 		}
 		newFields := make([]*ast.Field, 0, len(fields))
 		for _, f := range fields {
 			if len(f.Names) == 0 {
-				// We're dealing with an embedded struct here. They're of the type ast.Ident.
+
 				if ident, ok := f.Type.(*ast.Ident); ok {
 					for _, af := range b.findFields(ident.Name) {
 						if len(af.Names) == 0 {
-							// The struct this referred is embedding a struct itself which hasn't yet been processed,
-							// so we need to rerun and hope that struct is handled next. This isn't a very elegant way,
-							// and could lead to a lot of runs, but in general it's fast enough and does the job.
+
 							b.resolveEmbedded()
 							return
 						}
@@ -380,7 +372,7 @@ func (b *hashBuilder) resolveEmbedded() {
 				newFields = append(newFields, f)
 			}
 		}
-		// Make sure a next run doesn't end up handling this struct again.
+
 		b.handled[name] = struct{}{}
 		b.fields[name] = newFields
 	}
@@ -392,8 +384,7 @@ func (b *hashBuilder) readStructs(node ast.Node) bool {
 		case *ast.StructType:
 			b.fields[s.Name.Name] = t.Fields.List
 		case *ast.Ident:
-			// This is a type created something like 'type Andesite polishable': A type alias. We need to handle
-			// these later, first parse all struct types.
+
 			b.aliases[s.Name.Name] = t.Name
 		}
 	}

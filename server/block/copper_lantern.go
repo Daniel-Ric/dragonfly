@@ -11,25 +11,21 @@ import (
 	"github.com/go-gl/mathgl/mgl64"
 )
 
-// CopperLantern is a light emitting block.
 type CopperLantern struct {
 	transparent
 	sourceWaterDisplacer
 
-	// Hanging determines if a lantern is hanging off a block.
 	Hanging bool
-	// Oxidation is the level of oxidation of the copper lantern.
+
 	Oxidation OxidationType
-	// Waxed bool is whether the copper lantern has been waxed with honeycomb.
+
 	Waxed bool
 }
 
-// Model ...
 func (c CopperLantern) Model() world.BlockModel {
 	return model.Lantern{Hanging: c.Hanging}
 }
 
-// NeighbourUpdateTick ...
 func (c CopperLantern) NeighbourUpdateTick(pos, _ cube.Pos, tx *world.Tx) {
 	if c.Hanging {
 		up := pos.Side(cube.FaceUp)
@@ -44,12 +40,10 @@ func (c CopperLantern) NeighbourUpdateTick(pos, _ cube.Pos, tx *world.Tx) {
 	}
 }
 
-// LightEmissionLevel ...
 func (CopperLantern) LightEmissionLevel() uint8 {
 	return 15
 }
 
-// UseOnBlock ...
 func (c CopperLantern) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *world.Tx, user item.User, ctx *item.UseContext) bool {
 	pos, face, used := firstReplaceable(tx, pos, face, c)
 	if !used {
@@ -73,17 +67,14 @@ func (c CopperLantern) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx
 	return placed(ctx)
 }
 
-// SideClosed ...
 func (CopperLantern) SideClosed(cube.Pos, cube.Pos, *world.Tx) bool {
 	return false
 }
 
-// BreakInfo ...
 func (c CopperLantern) BreakInfo() BreakInfo {
 	return newBreakInfo(3.5, pickaxeHarvestable, pickaxeEffective, oneOf(c))
 }
 
-// Wax waxes the copper lantern to stop it from oxidising further.
 func (c CopperLantern) Wax(cube.Pos, mgl64.Vec3) (world.Block, bool) {
 	if c.Waxed {
 		return c, false
@@ -92,7 +83,6 @@ func (c CopperLantern) Wax(cube.Pos, mgl64.Vec3) (world.Block, bool) {
 	return c, true
 }
 
-// Strip ...
 func (c CopperLantern) Strip() (world.Block, world.Sound, bool) {
 	if c.Waxed {
 		c.Waxed = false
@@ -104,38 +94,31 @@ func (c CopperLantern) Strip() (world.Block, world.Sound, bool) {
 	return c, nil, false
 }
 
-// CanOxidate ...
 func (c CopperLantern) CanOxidate() bool {
 	return !c.Waxed
 }
 
-// OxidationLevel ...
 func (c CopperLantern) OxidationLevel() OxidationType {
 	return c.Oxidation
 }
 
-// WithOxidationLevel ...
 func (c CopperLantern) WithOxidationLevel(o OxidationType) Oxidisable {
 	c.Oxidation = o
 	return c
 }
 
-// RandomTick ...
 func (c CopperLantern) RandomTick(pos cube.Pos, tx *world.Tx, r *rand.Rand) {
 	attemptOxidation(pos, tx, r, c)
 }
 
-// EncodeItem ...
 func (c CopperLantern) EncodeItem() (name string, meta int16) {
 	return copperBlockName("copper_lantern", c.Oxidation, c.Waxed), 0
 }
 
-// EncodeBlock ...
 func (c CopperLantern) EncodeBlock() (name string, properties map[string]any) {
 	return copperBlockName("copper_lantern", c.Oxidation, c.Waxed), map[string]any{"hanging": c.Hanging}
 }
 
-// allCopperLanterns ...
 func allCopperLanterns() (lanterns []world.Block) {
 	f := func(waxed bool) {
 		for _, o := range OxidationTypes() {

@@ -7,10 +7,8 @@ import (
 	"github.com/sandertv/gophertunnel/minecraft/protocol/packet"
 )
 
-// BookEditHandler handles the BookEdit packet.
 type BookEditHandler struct{}
 
-// Handle ...
 func (b BookEditHandler) Handle(p packet.Packet, s *Session, _ *world.Tx, _ Controllable) error {
 	pk := p.(*packet.BookEdit)
 
@@ -49,8 +47,7 @@ func (b BookEditHandler) Handle(p packet.Packet, s *Session, _ *world.Tx, _ Cont
 		book = book.InsertPage(page, pk.Text)
 	case packet.BookActionDeletePage:
 		if _, ok := book.Page(page); !ok {
-			// We break here instead of returning an error because the client can be a page or two ahead in the UI then
-			// the actual pages representation server side. The client still sends the deletion indexes.
+
 			break
 		}
 		book = book.DeletePage(page)
@@ -61,9 +58,7 @@ func (b BookEditHandler) Handle(p packet.Packet, s *Session, _ *world.Tx, _ Cont
 		_, ok := book.Page(page)
 		_, ok2 := book.Page(int(pk.SecondaryPageNumber))
 		if !ok || !ok2 {
-			// We break here instead of returning an error because the client can try to swap pages that don't exist.
-			// This happens as a result of the client being a page or two ahead in the UI then the actual pages
-			// representation server side. The client still sends the swap indexes.
+
 			break
 		}
 		book = book.SwapPages(page, int(pk.SecondaryPageNumber))

@@ -9,8 +9,6 @@ import (
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-// Nether contains information about a nether portal structure. Values returned from this package are tied to the
-// transaction that created them and must not be retained after that transaction finishes.
 type Nether struct {
 	w, h      int
 	framed    bool
@@ -27,7 +25,6 @@ const (
 	minimumNetherPortalArea = minimumNetherPortalWidth * minimumNetherPortalHeight
 )
 
-// NetherPortalFromPos returns Nether portal information from a given position in the frame.
 func NetherPortalFromPos(tx *world.Tx, pos cube.Pos) (Nether, bool) {
 	if tx.World().Dimension() == world.End {
 		return Nether{}, false
@@ -50,7 +47,6 @@ func NetherPortalFromPos(tx *world.Tx, pos cube.Pos) (Nether, bool) {
 	}, ok
 }
 
-// ActivateNetherPortal activates an inactive framed Nether portal at the position passed.
 func ActivateNetherPortal(tx *world.Tx, pos cube.Pos) bool {
 	p, ok := NetherPortalFromPos(tx, pos)
 	if !ok || !p.Framed() || p.Activated() {
@@ -65,7 +61,6 @@ func ActivateNetherPortal(tx *world.Tx, pos cube.Pos) bool {
 	return true
 }
 
-// DeactivateNetherPortal deactivates the connected Nether portal at the position passed.
 func DeactivateNetherPortal(tx *world.Tx, pos cube.Pos) bool {
 	_, positions, ok := connectedNetherPortal(tx, pos)
 	if !ok {
@@ -75,7 +70,6 @@ func DeactivateNetherPortal(tx *world.Tx, pos cube.Pos) bool {
 	return true
 }
 
-// FindOrCreateNetherPortal finds or creates a Nether portal at the given position.
 func FindOrCreateNetherPortal(tx *world.Tx, pos cube.Pos, radius int) (Nether, bool) {
 	n, ok := FindNetherPortal(tx, pos, radius)
 	if ok {
@@ -84,19 +78,14 @@ func FindOrCreateNetherPortal(tx *world.Tx, pos cube.Pos, radius int) (Nether, b
 	return CreateNetherPortal(tx, pos)
 }
 
-// portalBlock represents a block that can be used as a portal to travel between dimensions.
 type portalBlock interface {
-	// Portal returns the dimension that the portal leads to.
 	Portal() world.Dimension
 }
 
-// frameBlock represents a block that can be used as a frame for a Nether portal.
 type frameBlock interface {
-	// Frame returns true if the block is used as a frame for the given dimension.
 	Frame(dimension world.Dimension) bool
 }
 
-// FindNetherPortal searches a provided radius for a Nether portal.
 func FindNetherPortal(tx *world.Tx, pos cube.Pos, radius int) (Nether, bool) {
 	if tx.World().Dimension() == world.End {
 		return Nether{}, false
@@ -106,7 +95,7 @@ func FindNetherPortal(tx *world.Tx, pos cube.Pos, radius int) (Nether, bool) {
 	seen := make(map[cube.Pos]struct{})
 	for selectedPos := range tx.BlocksWithin(pos, radius, portal(cube.X), portal(cube.Z)) {
 		if _, ok := seen[selectedPos]; ok {
-			// Part of a portal that was already validated through an earlier block.
+
 			continue
 		}
 		if n, ok := NetherPortalFromPos(tx, selectedPos); ok && n.Framed() && n.Activated() {
@@ -121,7 +110,6 @@ func FindNetherPortal(tx *world.Tx, pos cube.Pos, radius int) (Nether, bool) {
 	return closest, found
 }
 
-// CreateNetherPortal creates a Nether portal at the given position.
 func CreateNetherPortal(tx *world.Tx, pos cube.Pos) (Nether, bool) {
 	if tx.World().Dimension() == world.End {
 		return Nether{}, false
@@ -165,7 +153,6 @@ func CreateNetherPortal(tx *world.Tx, pos cube.Pos) (Nether, bool) {
 		}
 	}
 
-	// Search for a valid area in all four directions, adding some extra space for comfort.
 	searchValidArea(4, func(pos cube.Pos, riv int, coEff1, coEff2 int) bool {
 		if riv%4 >= 2 {
 			coEff1 = -coEff1
@@ -191,8 +178,7 @@ func CreateNetherPortal(tx *world.Tx, pos cube.Pos) (Nether, bool) {
 	})
 
 	if distance < 0.0 {
-		// If we couldn't find a valid area under those specifications, we can search the two main directions instead,
-		// reducing comfort but at least allowing us to have a portal in the area.
+
 		searchValidArea(2, func(pos cube.Pos, riv int, coEff1, coEff2 int) bool {
 			for safeSpace := range 3 {
 				for height := -1; height < 4; height++ {
@@ -223,8 +209,6 @@ func CreateNetherPortal(tx *world.Tx, pos cube.Pos) (Nether, bool) {
 		axis = cube.Z
 	}
 
-	// Buffer the blocks the portal is made up of so a world.Handler may cancel the creation before any of them are
-	// written to the world. affected holds each position exactly once, in the order it was first set.
 	ob, pb := obsidian(), portal(axis)
 	blocks := make(map[cube.Pos]world.Block)
 	var affected []cube.Pos
@@ -236,7 +220,7 @@ func CreateNetherPortal(tx *world.Tx, pos cube.Pos) (Nether, bool) {
 	}
 
 	if distance < 0.0 {
-		// If all else fails, we can simply create a floating platform in the void with the portal on it.
+
 		resultPos[1] = min(max(resultPos[1], 70), r.Max()-10)
 		for safeBeforeAfter := -1; safeBeforeAfter <= 1; safeBeforeAfter++ {
 			for safeWidth := range 2 {
@@ -257,7 +241,6 @@ func CreateNetherPortal(tx *world.Tx, pos cube.Pos) (Nether, bool) {
 		}
 	}
 
-	// Build the portal frame and activate it.
 	var positions []cube.Pos
 	for width := -1; width < 3; width++ {
 		for height := -1; height < 4; height++ {
@@ -296,7 +279,6 @@ func CreateNetherPortal(tx *world.Tx, pos cube.Pos) (Nether, bool) {
 	}, true
 }
 
-// Activate ...
 func (n Nether) Activate() {
 	for _, pos := range n.Positions() {
 		n.tx.SetBlock(pos, portal(n.axis), nil)
@@ -309,12 +291,10 @@ func deactivate(tx *world.Tx, positions []cube.Pos) {
 	}
 }
 
-// Framed ...
 func (n Nether) Framed() bool {
 	return n.framed
 }
 
-// Activated ...
 func (n Nether) Activated() bool {
 	for _, pos := range n.Positions() {
 		if n.tx.Block(pos) != portal(n.axis) {
@@ -324,12 +304,10 @@ func (n Nether) Activated() bool {
 	return true
 }
 
-// Spawn ...
 func (n Nether) Spawn() cube.Pos {
 	return n.spawnPos
 }
 
-// Positions ...
 func (n Nether) Positions() []cube.Pos {
 	return n.positions
 }

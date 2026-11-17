@@ -11,16 +11,10 @@ import (
 	"github.com/go-gl/mathgl/mgl64"
 )
 
-// NewLightning creates a lightning entity. The lightning entity will be
-// positioned at the position passed. Lightning is a lethal element to
-// thunderstorms. Lightning momentarily increases the skylight's brightness to
-// slightly greater than full daylight.
 func NewLightning(opts world.EntitySpawnOpts) *world.EntityHandle {
 	return NewLightningWithDamage(opts, 5, true, time.Second*8)
 }
 
-// NewLightningWithDamage creates a new lightning entities using the damage and
-// fire properties passed.
 func NewLightningWithDamage(opts world.EntitySpawnOpts, dmg float64, blockFire bool, entityFireDuration time.Duration) *world.EntityHandle {
 	conf := lightningConf
 	conf.Tick = (&lightningState{
@@ -35,7 +29,6 @@ func NewLightningWithDamage(opts world.EntitySpawnOpts, dmg float64, blockFire b
 
 var lightningConf = StationaryBehaviourConfig{SpawnSounds: []world.Sound{sound.Explosion{}, sound.Thunder{}}, ExistenceDuration: time.Second}
 
-// lightningState holds the state of a lightning entity.
 type lightningState struct {
 	Damage             float64
 	EntityFireDuration time.Duration
@@ -43,8 +36,6 @@ type lightningState struct {
 	state, lifetime    int
 }
 
-// tick carries out lightning logic, dealing damage and setting blocks/entities
-// on fire when appropriate.
 func (s *lightningState) tick(e *Ent, tx *world.Tx) {
 	pos := e.Position()
 
@@ -65,13 +56,11 @@ func (s *lightningState) tick(e *Ent, tx *world.Tx) {
 	}
 }
 
-// dealDamage deals damage to all entities around the lightning and sets them
-// on fire.
 func (s *lightningState) dealDamage(e *Ent, tx *world.Tx) {
 	pos := e.Position()
 	bb := e.H().Type().BBox(e).GrowVec3(mgl64.Vec3{3, 6, 3}).Translate(pos.Add(mgl64.Vec3{0, 3}))
 	for e := range tx.EntitiesWithin(bb) {
-		// Only damage entities that weren't already dead.
+
 		if l, ok := e.(Living); ok && l.Health() > 0 {
 			if s.Damage > 0 {
 				l.Hurt(s.Damage, LightningDamageSource{})
@@ -83,8 +72,6 @@ func (s *lightningState) dealDamage(e *Ent, tx *world.Tx) {
 	}
 }
 
-// spreadFire attempts to place fire at the position of the lightning and does
-// 4 additional attempts to spread it around that position.
 func (s *lightningState) spreadFire(tx *world.Tx, pos cube.Pos) {
 	block.Fire{}.Start(tx, pos)
 	for range 4 {
@@ -93,7 +80,6 @@ func (s *lightningState) spreadFire(tx *world.Tx, pos cube.Pos) {
 	}
 }
 
-// LightningType is a world.EntityType implementation for Lightning.
 var LightningType lightningType
 
 type lightningType struct{}

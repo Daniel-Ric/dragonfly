@@ -6,14 +6,12 @@ import (
 	"github.com/go-gl/mathgl/mgl64"
 )
 
-// NewText creates and returns a new Text entity with the text and position provided.
 func NewText(text string, pos mgl64.Vec3) *world.EntityHandle {
 	return world.EntitySpawnOpts{Position: pos, NameTag: text}.New(TextType, textConf)
 }
 
 var textConf StationaryBehaviourConfig
 
-// TextType is a world.EntityType implementation for Text.
 var TextType textType
 
 type textType struct{}

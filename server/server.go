@@ -20,7 +20,7 @@ import (
 	"github.com/df-mc/dragonfly/server/internal/blockinternal"
 	"github.com/df-mc/dragonfly/server/internal/iteminternal"
 	"github.com/df-mc/dragonfly/server/internal/sliceutil"
-	_ "github.com/df-mc/dragonfly/server/item" // Imported for maintaining correct initialisation order.
+	_ "github.com/df-mc/dragonfly/server/item"
 	"github.com/df-mc/dragonfly/server/player"
 	"github.com/df-mc/dragonfly/server/player/chat"
 	"github.com/df-mc/dragonfly/server/player/skin"
@@ -37,8 +37,6 @@ import (
 	"golang.org/x/text/language"
 )
 
-// Server implements a Dragonfly server. It runs the main server loop and
-// handles the connections of players trying to join the server.
 type Server struct {
 	conf Config
 
@@ -55,18 +53,14 @@ type Server struct {
 	incoming  chan incoming
 
 	pmu sync.RWMutex
-	// p holds a map of all players currently connected to the server. When they
-	// leave, they are removed from the map.
+
 	p map[uuid.UUID]*onlinePlayer
-	// pwg is a sync.WaitGroup used to wait for all players to be disconnected
-	// before server shutdown, so that their data is saved properly.
+
 	pwg sync.WaitGroup
-	// wg is used to wait for all Listeners to be closed and their respective
-	// goroutines to be finished.
+
 	wg sync.WaitGroup
 }
 
-// incoming holds data of a player that is connecting to the server.
 type incoming struct {
 	conf player.Config
 	s    *session.Session
@@ -74,24 +68,17 @@ type incoming struct {
 	w    *world.World
 }
 
-// onlinePlayer holds the entity handle, XUID and name of a player.
 type onlinePlayer struct {
 	handle *world.EntityHandle
 	xuid   string
 	name   string
 }
 
-// New creates a Server using a default Config. The Server's worlds are created
-// and connections from the Server's listeners may be accepted by calling
-// Server.Listen() and Server.Accept() afterwards.
 func New() *Server {
 	var conf Config
 	return conf.New()
 }
 
-// Listen starts running the server's listeners. Connections will be accepted
-// until the listeners are closed using a call to Close. Once Listen is called,
-// players may be accepted using Server.Accept().
 func (srv *Server) Listen() {
 	t := time.Now()
 	if !srv.started.CompareAndSwap(nil, &t) {
@@ -114,22 +101,6 @@ func (srv *Server) Listen() {
 	go srv.wait()
 }
 
-// Accept accepts incoming players into the server, returning an iterator that
-// yields players that join the server while blocking otherwise. The iterator
-// returned ends when the Server is closed using a call to Close. The loop body
-// runs on the player's world owner: blocking there stalls that world, and
-// calling world.Call, world.CallEntity, world.CallRef, or Task.Wait for the
-// same owner deadlocks. Players returned are only valid within the block of the
-// for loop used to iterate over them. Use p.H() with player.Do for work that
-// outlives the loop body:
-//
-//	for p := range srv.Accept() {
-//	  // p is valid here
-//	  go func() {
-//	    // p is no longer valid here
-//	  }()
-//	}
-//	// p is no longer valid here
 func (srv *Server) Accept() iter.Seq[*player.Player] {
 	return func(yield func(*player.Player) bool) {
 		for {
@@ -151,9 +122,7 @@ func (srv *Server) Accept() iter.Seq[*player.Player] {
 				delete(srv.p, inc.p.handle.UUID())
 				srv.pmu.Unlock()
 				srv.pwg.Done()
-				// Join failed before spawn: the entity was never added, so close
-				// the orphaned handle and fully tear the session down (Disconnect
-				// only writes a packet; CloseConnection frees the conn/goroutines).
+
 				_ = inc.p.handle.Close()
 				inc.s.Disconnect("join failed")
 				inc.s.CloseConnection()
@@ -166,29 +135,18 @@ func (srv *Server) Accept() iter.Seq[*player.Player] {
 	}
 }
 
-// World returns the overworld of the server. Players will be spawned in this
-// world and this world will be read from and written to when the world is
-// edited.
 func (srv *Server) World() *world.World {
 	return srv.world
 }
 
-// Nether returns the nether world of the server. Players are transported to it
-// when entering a nether portal in the world returned by the World method.
 func (srv *Server) Nether() *world.World {
 	return srv.nether
 }
 
-// End returns the end world of the server. Players are transported to it when
-// entering an end portal in the world returned by the World method.
 func (srv *Server) End() *world.World {
 	return srv.end
 }
 
-// MaxPlayerCount returns the maximum amount of players that are allowed to
-// play on the server at the same time. Players trying to join when the server
-// is full will be refused to enter. If the config has a maximum player count
-// set to 0, MaxPlayerCount will return Server.PlayerCount + 1.
 func (srv *Server) MaxPlayerCount() int {
 	if srv.conf.MaxPlayers == 0 {
 		srv.pmu.RLock()
@@ -198,36 +156,12 @@ func (srv *Server) MaxPlayerCount() int {
 	return srv.conf.MaxPlayers
 }
 
-// PlayerCount returns the total number of players connected to the Server.
 func (srv *Server) PlayerCount() int {
 	srv.pmu.RLock()
 	defer srv.pmu.RUnlock()
 	return len(srv.p)
 }
 
-// Players returns an iterator that yields players currently online. If Players
-// is called from within a transaction, the respective transaction should be
-// passed. Passing nil is otherwise valid. Each loop body runs on the yielded
-// player's world owner, so blocking stalls that world and calling world.Call,
-// world.CallEntity, world.CallRef, or Task.Wait for the same owner deadlocks.
-// Players in other worlds are yielded by blocking on those owners sequentially;
-// mirrored handlers in two worlds can therefore deadlock each other. For
-// fan-out, collect Player.H values and schedule each with player.Do instead.
-// Players returned are only valid within the block of the for loop used to
-// iterate over them:
-//
-//	for p := range srv.Players(nil) {
-//	  // p is valid here
-//	  go func() {
-//	    // p is no longer valid here
-//	  }()
-//	}
-//	// p is no longer valid here
-//
-// Collecting all values from the iterator using a function such as
-// slices.Collect immediately invalidates the players because their transactions
-// will be finished. Use Player.H(), player.NewRef, or player.Do when a
-// player must be referenced after the iterator callback returns.
 func (srv *Server) Players(tx *world.Tx) iter.Seq[*player.Player] {
 	srv.pmu.RLock()
 	handles := make([]*world.EntityHandle, 0, len(srv.p))
@@ -259,9 +193,6 @@ func (srv *Server) Players(tx *world.Tx) iter.Seq[*player.Player] {
 	}
 }
 
-// Player looks for a player on the server with the UUID passed. If found, the
-// entity handle is returned and the bool returns holds a true value. If not,
-// the bool returned is false and the handle is nil.
 func (srv *Server) Player(uuid uuid.UUID) (*world.EntityHandle, bool) {
 	srv.pmu.RLock()
 	defer srv.pmu.RUnlock()
@@ -272,9 +203,6 @@ func (srv *Server) Player(uuid uuid.UUID) (*world.EntityHandle, bool) {
 	return p.handle, ok
 }
 
-// PlayerByName looks for a player on the server with the name passed. If
-// found, the entity handle is returned and the bool returned holds a true
-// value. If not, the bool is false and the handle is nil
 func (srv *Server) PlayerByName(name string) (*world.EntityHandle, bool) {
 	if p, ok := sliceutil.SearchValue(slices.Collect(maps.Values(srv.p)), func(p *onlinePlayer) bool {
 		return p.name == name
@@ -284,9 +212,6 @@ func (srv *Server) PlayerByName(name string) (*world.EntityHandle, bool) {
 	return nil, false
 }
 
-// PlayerByXUID looks for a player on the server with the XUID passed. If
-// found, the entity handle is returned and the bool returned is true. If no
-// player with the XUID was found, nil and false are returned.
 func (srv *Server) PlayerByXUID(xuid string) (*world.EntityHandle, bool) {
 	if p, ok := sliceutil.SearchValue(slices.Collect(maps.Values(srv.p)), func(p *onlinePlayer) bool {
 		return p.xuid == xuid
@@ -296,8 +221,6 @@ func (srv *Server) PlayerByXUID(xuid string) (*world.EntityHandle, bool) {
 	return nil, false
 }
 
-// CloseOnProgramEnd closes the server right before the program ends, so that
-// all data of the server are saved properly.
 func (srv *Server) CloseOnProgramEnd() {
 	c := make(chan os.Signal, 2)
 	signal.Notify(c, syscall.SIGINT, syscall.SIGTERM)
@@ -309,7 +232,6 @@ func (srv *Server) CloseOnProgramEnd() {
 	}()
 }
 
-// Close closes the server, making any call to Run/Accept cancel immediately.
 func (srv *Server) Close() error {
 	if srv.started.Load() == nil {
 		panic("server not yet running")
@@ -318,7 +240,6 @@ func (srv *Server) Close() error {
 	return nil
 }
 
-// close stops the server, storing player and world data to disk.
 func (srv *Server) close() {
 	srv.conf.Log.Info("Server closing...")
 
@@ -348,23 +269,15 @@ func (srv *Server) close() {
 	}
 }
 
-// listen makes the Server listen for new connections from the Listener passed.
-// This may be used to listen for players on different interfaces. Note that
-// the maximum player count of additional Listeners added is not enforced
-// automatically. The limit must be enforced by the Listener.
 func (srv *Server) listen(l Listener) {
 	wg := new(sync.WaitGroup)
 	ctx, cancel := context.WithCancel(context.Background())
 	for {
 		c, err := l.Accept()
 		if err != nil {
-			// Cancel the context so that any call to StartGameContext is
-			// cancelled rapidly.
+
 			cancel()
-			// First wait until all connections that are being handled are done
-			// inserting the player into the channel. Afterwards, when we're
-			// sure no more values will be inserted in the players channel, we
-			// can return so the player channel can be closed.
+
 			wg.Wait()
 			srv.wg.Done()
 			return
@@ -379,8 +292,6 @@ func (srv *Server) listen(l Listener) {
 	}
 }
 
-// startListening starts making the EncodeBlock listener listen, accepting new
-// connections from players.
 func (srv *Server) startListening() {
 	srv.makeBlockEntries()
 	srv.makeItemComponents()
@@ -392,9 +303,6 @@ func (srv *Server) startListening() {
 	}
 }
 
-// makeBlockEntries initialises the server's block components map using the
-// registered custom blocks. It allows block components to be created only once
-// at startup.
 func (srv *Server) makeBlockEntries() {
 	custom, dataDriven := slices.Collect(maps.Values(srv.conf.Blocks.CustomBlocks())), world.DataDrivenBlocks()
 	srv.customBlocks = make([]protocol.BlockEntry, 0, len(dataDriven)+len(custom))
@@ -411,9 +319,6 @@ func (srv *Server) makeBlockEntries() {
 	}
 }
 
-// makeItemComponents initialises the server's item components map using the
-// registered custom items. It allows item components to be created only once
-// at startup
 func (srv *Server) makeItemComponents() {
 	custom := world.CustomItems()
 	srv.customItems = make([]protocol.ItemEntry, len(custom))
@@ -436,7 +341,6 @@ func (srv *Server) makeItemComponents() {
 	}
 }
 
-// makeDimensionData initialises the server's custom dimensions list.
 func (srv *Server) makeDimensionData() {
 	dimensions := world.CustomDimensions()
 	srv.customDimensions = make([]protocol.DimensionDefinition, 0, len(dimensions))
@@ -452,16 +356,12 @@ func (srv *Server) makeDimensionData() {
 	}
 }
 
-// wait awaits the closing of all Listeners added to the Server through a call
-// to listen and closed the players channel once that happens.
 func (srv *Server) wait() {
 	srv.wg.Wait()
 	srv.conf.Log.Info("Server closed.", "uptime", time.Since(*srv.started.Load()).String())
 	close(srv.incoming)
 }
 
-// finaliseConn finalises the session.Conn passed and adds it to the incoming
-// channel.
 func (srv *Server) finaliseConn(ctx context.Context, conn session.Conn, l Listener) {
 	id := uuid.MustParse(conn.IdentityData().Identity)
 	data := srv.defaultGameData()
@@ -495,16 +395,13 @@ func (srv *Server) finaliseConn(ctx context.Context, conn session.Conn, l Listen
 	srv.incoming <- srv.createPlayer(id, conn, d, w)
 }
 
-// defaultGameData returns a minecraft.GameData as sent for a new player. It
-// may later be modified if the player was saved in the player provider of the
-// server.
 func (srv *Server) defaultGameData() minecraft.GameData {
 	gm, _ := world.GameModeID(srv.world.DefaultGameMode())
 	if srv.world.DefaultGameMode() == world.GameModeSpectator {
 		gm = packet.GameTypeSpectator
 	}
 	return minecraft.GameData{
-		// Entity runtime/unique ID for the player itself is always 1 in df.
+
 		EntityUniqueID:  1,
 		EntityRuntimeID: 1,
 
@@ -533,7 +430,6 @@ func (srv *Server) defaultGameData() minecraft.GameData {
 	}
 }
 
-// dimension returns a world by a dimension passed.
 func (srv *Server) dimension(dimension world.Dimension) *world.World {
 	switch dimension {
 	default:
@@ -545,17 +441,13 @@ func (srv *Server) dimension(dimension world.Dimension) *world.World {
 	}
 }
 
-// handleSessionClose handles the closing of a session. It removes the player
-// of the session from the server.
 func (srv *Server) handleSessionClose(tx *world.Tx, c session.Controllable) {
 	srv.pmu.Lock()
 	_, ok := srv.p[c.UUID()]
 	delete(srv.p, c.UUID())
 	srv.pmu.Unlock()
 	if !ok {
-		// When a player disconnects immediately after a session is started, it
-		// might not be added to the players map yet. This is expected, but we
-		// need to be careful not to crash when this happens.
+
 		return
 	}
 
@@ -569,8 +461,6 @@ func (srv *Server) handleSessionClose(tx *world.Tx, c session.Controllable) {
 	srv.pwg.Done()
 }
 
-// createPlayer creates a new player instance using the UUID and connection
-// passed.
 func (srv *Server) createPlayer(id uuid.UUID, conn session.Conn, conf player.Config, w *world.World) incoming {
 	srv.pwg.Add(1)
 
@@ -596,9 +486,6 @@ func (srv *Server) createPlayer(id uuid.UUID, conn session.Conn, conf player.Con
 	return incoming{s: s, w: w, conf: conf, p: &onlinePlayer{name: conf.Name, xuid: conf.XUID, handle: handle}}
 }
 
-// createWorld loads a world with a specific dimension using the provider set
-// in the Config. The nether and end dimensions point to the worlds that players
-// are moved to when passing through the respective portals.
 func (srv *Server) createWorld(dim world.Dimension, nether, end **world.World) *world.World {
 	logger := srv.conf.Log.With("dimension", strings.ToLower(fmt.Sprint(dim)))
 	logger.Debug("Loading dimension...")
@@ -631,10 +518,8 @@ func (srv *Server) createWorld(dim world.Dimension, nether, end **world.World) *
 	return w
 }
 
-// parseSkin parses a skin from the login.ClientData and returns it.
 func (srv *Server) parseSkin(data login.ClientData) skin.Skin {
-	// Gophertunnel guarantees the following values are valid data and are of
-	// the correct size.
+
 	skinResourcePatch, _ := base64.StdEncoding.DecodeString(data.SkinResourcePatch)
 
 	playerSkin := skin.New(data.SkinImageWidth, data.SkinImageHeight)
@@ -668,13 +553,10 @@ func (srv *Server) parseSkin(data login.ClientData) skin.Skin {
 	return playerSkin
 }
 
-// vec64To32 converts a mgl64.Vec3 to a mgl32.Vec3.
 func vec64To32(vec3 mgl64.Vec3) mgl32.Vec3 {
 	return mgl32.Vec3{float32(vec3[0]), float32(vec3[1]), float32(vec3[2])}
 }
 
-// itemEntries loads a list of all custom item entries of the server, ready to
-// be sent in the StartGame packet.
 func (srv *Server) itemEntries() []protocol.ItemEntry {
 	entries := make([]protocol.ItemEntry, 0, len(vanillaItems))
 
@@ -702,8 +584,6 @@ var (
 	}{}
 )
 
-// init reads all item entries from the resource JSON, and sets the according
-// values in the runtime ID maps.
 func init() {
 	_ = nbt.Unmarshal(vanillaItemsData, &vanillaItems)
 }

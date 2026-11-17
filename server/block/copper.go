@@ -9,16 +9,14 @@ import (
 	"math/rand/v2"
 )
 
-// Copper is a solid block commonly found in deserts and beaches underneath sand.
 type Copper struct {
 	solid
 	bassDrum
 
-	// Type is the type of copper of the block.
 	Type CopperType
-	// Oxidation is the level of oxidation of the copper block.
+
 	Oxidation OxidationType
-	// Waxed bool is whether the copper block has been waxed with honeycomb.
+
 	Waxed bool
 }
 
@@ -33,14 +31,12 @@ func (c Copper) Strip() (world.Block, world.Sound, bool) {
 	return c, nil, false
 }
 
-// BreakInfo ...
 func (c Copper) BreakInfo() BreakInfo {
 	return newBreakInfo(3, func(t item.Tool) bool {
 		return t.ToolType() == item.TypePickaxe && t.HarvestLevel() >= item.ToolTierStone.HarvestLevel
 	}, pickaxeEffective, oneOf(c)).withBlastResistance(6)
 }
 
-// Wax waxes the copper block to stop it from oxidising further.
 func (c Copper) Wax(cube.Pos, mgl64.Vec3) (world.Block, bool) {
 	before := c.Waxed
 	c.Waxed = true
@@ -64,7 +60,6 @@ func (c Copper) RandomTick(pos cube.Pos, tx *world.Tx, r *rand.Rand) {
 	attemptOxidation(pos, tx, r, c)
 }
 
-// EncodeItem ...
 func (c Copper) EncodeItem() (name string, meta int16) {
 	if c.Type == NormalCopper() && c.Oxidation == UnoxidisedOxidation() && !c.Waxed {
 		return "minecraft:copper_block", 0
@@ -82,7 +77,6 @@ func (c Copper) EncodeItem() (name string, meta int16) {
 	return "minecraft:" + name, 0
 }
 
-// EncodeBlock ...
 func (c Copper) EncodeBlock() (string, map[string]any) {
 	if c.Type == NormalCopper() && c.Oxidation == UnoxidisedOxidation() && !c.Waxed {
 		return "minecraft:copper_block", nil
@@ -100,7 +94,6 @@ func (c Copper) EncodeBlock() (string, map[string]any) {
 	return "minecraft:" + name, nil
 }
 
-// allCopper returns a list of all copper block variants.
 func allCopper() (c []world.Block) {
 	f := func(waxed bool) {
 		for _, t := range CopperTypes() {

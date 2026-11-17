@@ -11,24 +11,21 @@ import (
 	"github.com/go-gl/mathgl/mgl64"
 )
 
-// CopperDoor is a block that can be used as an openable 1x2 barrier.
 type CopperDoor struct {
 	transparent
 	bass
 	sourceWaterDisplacer
 
-	// Oxidation is the level of oxidation of the copper door.
 	Oxidation OxidationType
-	// Waxed bool is whether the copper door has been waxed with honeycomb.
+
 	Waxed bool
-	// Facing is the direction that the door opens towards. When closed, the door sits on the side of its
-	// block on the opposite direction.
+
 	Facing cube.Direction
-	// Open is whether the door is open.
+
 	Open bool
-	// Top is whether the block is the top or bottom half of a door.
+
 	Top bool
-	// Right is whether the door hinge is on the right side.
+
 	Right bool
 }
 
@@ -43,12 +40,10 @@ func (d CopperDoor) Strip() (world.Block, world.Sound, bool) {
 	return d, nil, false
 }
 
-// Model ...
 func (d CopperDoor) Model() world.BlockModel {
 	return model.Door{Facing: d.Facing, Open: d.Open, Right: d.Right}
 }
 
-// Wax waxes the copper door to stop it from oxidising further.
 func (d CopperDoor) Wax(cube.Pos, mgl64.Vec3) (world.Block, bool) {
 	if d.Waxed {
 		return d, false
@@ -70,7 +65,6 @@ func (d CopperDoor) WithOxidationLevel(o OxidationType) Oxidisable {
 	return d
 }
 
-// NeighbourUpdateTick ...
 func (d CopperDoor) NeighbourUpdateTick(pos, changedNeighbour cube.Pos, tx *world.Tx) {
 	if pos == changedNeighbour {
 		return
@@ -84,7 +78,7 @@ func (d CopperDoor) NeighbourUpdateTick(pos, changedNeighbour cube.Pos, tx *worl
 			tx.SetBlock(pos, d, nil)
 		}
 	} else if solid := tx.Block(pos.Side(cube.FaceDown)).Model().FaceSolid(pos.Side(cube.FaceDown), cube.FaceUp, tx); !solid {
-		// CopperDoor is pickaxeHarvestable, so don't use breakBlock() here.
+
 		breakBlockNoDrops(d, pos, tx)
 		dropItem(tx, item.NewStack(d, 1), pos.Vec3Centre())
 	} else if b, ok := tx.Block(pos.Side(cube.FaceUp)).(CopperDoor); !ok {
@@ -96,7 +90,6 @@ func (d CopperDoor) NeighbourUpdateTick(pos, changedNeighbour cube.Pos, tx *worl
 	}
 }
 
-// UseOnBlock places both door halves and chooses the hinge from nearby blocks.
 func (d CopperDoor) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *world.Tx, user item.User, ctx *item.UseContext) bool {
 	var ok bool
 	pos, ok = doorPlacementPosition(pos, face, tx, d)
@@ -135,29 +128,24 @@ func (d CopperDoor) RandomTick(pos cube.Pos, tx *world.Tx, r *rand.Rand) {
 	attemptOxidation(pos, tx, r, d)
 }
 
-// BreakInfo ...
 func (d CopperDoor) BreakInfo() BreakInfo {
 	return newBreakInfo(3, func(t item.Tool) bool {
 		return t.ToolType() == item.TypePickaxe && t.HarvestLevel() >= item.ToolTierStone.HarvestLevel
 	}, pickaxeEffective, oneOf(d)).withBlastResistance(6)
 }
 
-// SideClosed ...
 func (d CopperDoor) SideClosed(cube.Pos, cube.Pos, *world.Tx) bool {
 	return false
 }
 
-// EncodeItem ...
 func (d CopperDoor) EncodeItem() (name string, meta int16) {
 	return copperBlockName("copper_door", d.Oxidation, d.Waxed), 0
 }
 
-// EncodeBlock ...
 func (d CopperDoor) EncodeBlock() (name string, properties map[string]any) {
 	return copperBlockName("copper_door", d.Oxidation, d.Waxed), map[string]any{"minecraft:cardinal_direction": d.Facing.RotateRight().String(), "door_hinge_bit": d.Right, "open_bit": d.Open, "upper_block_bit": d.Top}
 }
 
-// allCopperDoors returns a list of all copper door types
 func allCopperDoors() (doors []world.Block) {
 	f := func(waxed bool) {
 		for _, o := range OxidationTypes() {

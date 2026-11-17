@@ -10,25 +10,19 @@ import (
 	"github.com/go-gl/mathgl/mgl64"
 )
 
-// AreaEffectCloudBehaviourConfig contains optional parameters for an area
-// effect cloud entity.
 type AreaEffectCloudBehaviourConfig struct {
 	Potion potion.Potion
-	// Radius specifies the initial radius of the cloud. Defaults to 3.0.
+
 	Radius float64
-	// RadiusUseGrowth is the value that is added to the radius every time the
-	// effect cloud is used/consumed. This is typically a negative value. (-0.5)
+
 	RadiusUseGrowth float64
-	// RadiusTickGrowth is the value added to the radius every tick. This is
-	// typically a negative value. (-0.005)
+
 	RadiusTickGrowth float64
-	// Duration specifies the initial duration of the cloud. Defaults to 30s.
+
 	Duration time.Duration
-	// DurationUseGrowth is the duration that is added to the effect cloud every
-	// time it is used/consumed. This is 0 in normal situations.
+
 	DurationUseGrowth time.Duration
-	// ReapplicationDelay specifies the delay with which the effects from the
-	// cloud can be re-applied to users.
+
 	ReapplicationDelay time.Duration
 }
 
@@ -36,7 +30,6 @@ func (conf AreaEffectCloudBehaviourConfig) Apply(data *world.EntityData) {
 	data.Data = conf.New()
 }
 
-// New creates an AreaEffectCloudBehaviour using the parameter in conf and t.
 func (conf AreaEffectCloudBehaviourConfig) New() *AreaEffectCloudBehaviour {
 	if conf.Radius == 0 {
 		conf.Radius = 3.0
@@ -54,9 +47,6 @@ func (conf AreaEffectCloudBehaviourConfig) New() *AreaEffectCloudBehaviour {
 	}
 }
 
-// AreaEffectCloudBehaviour is the cloud that is created when: lingering
-// potions are thrown; creepers with potion effects explode; dragon fireballs
-// hit the ground.
 type AreaEffectCloudBehaviour struct {
 	conf AreaEffectCloudBehaviourConfig
 
@@ -67,27 +57,22 @@ type AreaEffectCloudBehaviour struct {
 	targets  map[*world.EntityHandle]time.Duration
 }
 
-// PortalTravelComputer returns the interdimensional travel state for the behaviour.
 func (a *AreaEffectCloudBehaviour) PortalTravelComputer() *PortalTravelComputer {
 	return a.stationary.PortalTravelComputer()
 }
 
-// Radius returns the current radius of the area effect cloud.
 func (a *AreaEffectCloudBehaviour) Radius() float64 {
 	return a.radius
 }
 
-// Effects returns the effects the area effect cloud provides.
 func (a *AreaEffectCloudBehaviour) Effects() []effect.Effect {
 	return a.conf.Potion.Effects()
 }
 
-// Tick ...
 func (a *AreaEffectCloudBehaviour) Tick(e *Ent, tx *world.Tx) *Movement {
 	a.stationary.Tick(e, tx)
 	if a.stationary.close || e.Age() < time.Second/2 {
-		// The cloud lives for at least half a second before it may begin
-		// spreading effects and growing/shrinking.
+
 		return nil
 	}
 
@@ -99,7 +84,7 @@ func (a *AreaEffectCloudBehaviour) Tick(e *Ent, tx *world.Tx) *Movement {
 	}
 
 	if (e.Age()/(time.Second/20))%10 != 0 {
-		// Area effect clouds only trigger updates every ten ticks.
+
 		return nil
 	}
 
@@ -131,9 +116,6 @@ func (a *AreaEffectCloudBehaviour) filter(seq iter.Seq[world.Entity]) iter.Seq[w
 	}
 }
 
-// applyEffects applies the effects of an area effect cloud at pos to all
-// entities passed if they were within the radius and don't have an active
-// cooldown period.
 func (a *AreaEffectCloudBehaviour) applyEffects(pos mgl64.Vec3, ent *Ent, entities iter.Seq[world.Entity]) bool {
 	var update bool
 	for e := range entities {
@@ -159,8 +141,6 @@ func (a *AreaEffectCloudBehaviour) applyEffects(pos mgl64.Vec3, ent *Ent, entiti
 	return update
 }
 
-// subtractTickRadius grows the cloud's radius by the radiusTickGrowth value. If the
-// radius goes under 1/2, it will close the entity.
 func (a *AreaEffectCloudBehaviour) subtractTickRadius() bool {
 	a.radius += a.conf.RadiusTickGrowth
 	if a.radius < 0.5 {
@@ -169,8 +149,6 @@ func (a *AreaEffectCloudBehaviour) subtractTickRadius() bool {
 	return a.conf.RadiusTickGrowth != 0
 }
 
-// subtractUseDuration grows duration by the durationUseGrowth factor. If duration
-// goes under zero, it will close the entity.
 func (a *AreaEffectCloudBehaviour) subtractUseDuration() {
 	a.duration += a.conf.DurationUseGrowth
 	if a.duration <= 0 {
@@ -178,8 +156,6 @@ func (a *AreaEffectCloudBehaviour) subtractUseDuration() {
 	}
 }
 
-// subtractUseRadius grows radius by the radiusUseGrowth factor. If radius goes
-// under 1/2, it will close the entity.
 func (a *AreaEffectCloudBehaviour) subtractUseRadius() {
 	a.radius += a.conf.RadiusUseGrowth
 	if a.radius <= 0.5 {

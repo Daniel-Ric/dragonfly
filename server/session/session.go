@@ -30,8 +30,6 @@ import (
 	"github.com/sandertv/gophertunnel/minecraft/protocol/packet"
 )
 
-// Session handles incoming packets from connections and sends outgoing packets by providing a thin layer
-// of abstraction over direct packets. A Session basically 'controls' an entity.
 type Session struct {
 	conf           Config
 	once, connOnce sync.Once
@@ -52,22 +50,17 @@ type Session struct {
 	teleportPos atomic.Pointer[mgl64.Vec3]
 
 	entityMutex sync.RWMutex
-	// currentEntityRuntimeID holds the runtime ID assigned to the last entity. It is incremented for every
-	// entity spawned to the session.
+
 	currentEntityRuntimeID uint64
-	// entityRuntimeIDs holds the runtime IDs of entities shown to the session.
+
 	entityRuntimeIDs map[*world.EntityHandle]uint64
 	entities         map[uint64]*world.EntityHandle
 	hiddenEntities   map[uuid.UUID]struct{}
 
-	// heldSlot is the slot in the inventory that the controllable is holding.
 	heldSlot                     *uint32
 	inv, offHand, enderChest, ui *inventory.Inventory
 	armour                       *inventory.Armour
 
-	// joinSkin is the first skin that the player joined with. It is sent on
-	// spawn for the player list, but otherwise updated immediately when the
-	// player is viewed.
 	joinSkin skin.Skin
 
 	breakingPos cube.Pos
@@ -109,51 +102,39 @@ type Session struct {
 	br world.BlockRegistry
 }
 
-// debugShapeUpdate represents a pending debug shape mutation. If shape is nil, the update removes the
-// debug shape with the matching ID. Updates are applied in order when the session sends debug shapes.
 type debugShapeUpdate struct {
 	id    int
 	shape debug.Shape
 }
 
-// Conn represents a connection that packets are read from and written to by a Session. In addition, it holds some
-// information on the identity of the Session.
 type Conn interface {
 	io.Closer
-	// IdentityData returns the login.IdentityData of a Conn. It contains the UUID, XUID and username of the connection.
+
 	IdentityData() login.IdentityData
-	// ClientData returns the login.ClientData of a Conn. This includes less sensitive data of the player like its skin,
-	// language code and other non-essential information.
+
 	ClientData() login.ClientData
-	// ClientCacheEnabled specifies if the Conn has the client cache, used for caching chunks client-side, enabled or
-	// not. Some platforms, like the Nintendo Switch, have this disabled at all times.
+
 	ClientCacheEnabled() bool
-	// ChunkRadius returns the chunk radius as requested by the client at the other end of the Conn.
+
 	ChunkRadius() int
-	// Latency returns the current latency measured over the Conn.
+
 	Latency() time.Duration
-	// Flush flushes the packets buffered by the Conn, sending all of them out immediately.
+
 	Flush() error
-	// RemoteAddr returns the remote network address.
+
 	RemoteAddr() net.Addr
-	// ReadPacket reads a packet.Packet from the Conn. An error is returned if a deadline was set that was
-	// exceeded or if the Conn was closed while awaiting a packet.
+
 	ReadPacket() (pk packet.Packet, err error)
-	// WritePacket writes a packet.Packet to the Conn. An error is returned if the Conn was closed before sending the
-	// packet.
+
 	WritePacket(pk packet.Packet) error
-	// StartGameContext starts the game for the Conn with a context to cancel it.
+
 	StartGameContext(ctx context.Context, data minecraft.GameData) error
 }
 
-// Nop represents a no-operation session. It does not do anything when sending a packet to it.
 var Nop = &Session{conf: Config{Log: slog.New(slog.DiscardHandler)}}
 
-// selfEntityRuntimeID is the entity runtime (or unique) ID of the controllable that the session holds.
 const selfEntityRuntimeID = 1
 
-// errSelfRuntimeID is an error returned during packet handling for fields that refer to the player itself and
-// must therefore always be 1.
 var errSelfRuntimeID = errors.New("invalid entity runtime ID: runtime ID for self must always be 1")
 
 type Config struct {
@@ -165,11 +146,8 @@ type Config struct {
 
 	JoinMessage, QuitMessage chat.Translation
 
-	// HandleStop is called once when the Session is closed. The transaction is
-	// nil if the Controllable could not be restored to any world, such as when
-	// both its current world and respawn destination closed during teardown.
 	HandleStop func(*world.Tx, Controllable)
-	// BlockRegistry overrides the registry used for network serialization. If nil, world.DefaultBlockRegistry is used.
+
 	BlockRegistry world.BlockRegistry
 }
 
@@ -242,8 +220,6 @@ func (conf Config) New(conn Conn) *Session {
 	return s
 }
 
-// SetHandle sets the world.EntityHandle of the Session and attaches a skin to
-// other players on join.
 func (s *Session) SetHandle(handle *world.EntityHandle, skin skin.Skin) {
 	s.ent = handle
 	s.entityRuntimeIDs[handle] = selfEntityRuntimeID
@@ -253,8 +229,6 @@ func (s *Session) SetHandle(handle *world.EntityHandle, skin skin.Skin) {
 	sessions.Add(s)
 }
 
-// Spawn makes the Controllable passed spawn in the world.World.
-// The function passed will be called when the session stops running.
 func (s *Session) Spawn(c Controllable, tx *world.Tx) {
 	s.SendHealth(c.Health(), c.MaxHealth(), c.Absorption())
 	s.SendExperience(c.ExperienceLevel(), c.ExperienceProgress())
@@ -290,19 +264,12 @@ func (s *Session) Spawn(c Controllable, tx *world.Tx) {
 	go s.handlePackets()
 }
 
-// Close closes the session, which in turn closes the controllable and the connection that the session
-// manages. Close ensures the method only runs code on the first call.
-// A nil transaction may be passed for a Controllable that is no longer in any
-// world; world-bound teardown (container close, chunk loader, entity removal)
-// is then skipped.
 func (s *Session) Close(tx *world.Tx, c Controllable) {
 	s.once.Do(func() {
 		s.close(tx, c)
 	})
 }
 
-// close closes the session, which in turn closes the controllable and the connection that the session
-// manages.
 func (s *Session) close(tx *world.Tx, c Controllable) {
 	if tx != nil {
 		c.MoveItemsToInventory()
@@ -314,7 +281,6 @@ func (s *Session) close(tx *world.Tx, c Controllable) {
 
 	s.conf.HandleStop(tx, c)
 
-	// Clear the inventories so that they no longer hold references to the connection.
 	_ = s.inv.Close()
 	_ = s.offHand.Close()
 	_ = s.armour.Close()
@@ -328,15 +294,11 @@ func (s *Session) close(tx *world.Tx, c Controllable) {
 	}
 	chat.Global.Unsubscribe(c)
 
-	// Note: Be aware of where RemoveEntity is called. This must not be done too
-	// early.
 	if tx != nil {
 		tx.RemoveEntity(c)
 		_ = s.ent.Close()
 	}
 
-	// This should always be called last due to the timing of the removal of
-	// entity runtime IDs.
 	sessions.Remove(s, c)
 	s.entityMutex.Lock()
 	clear(s.entityRuntimeIDs)
@@ -344,8 +306,6 @@ func (s *Session) close(tx *world.Tx, c Controllable) {
 	s.entityMutex.Unlock()
 }
 
-// CloseConnection closes the underlying connection of the session so that the session ends up being closed
-// eventually.
 func (s *Session) CloseConnection() {
 	s.connOnce.Do(func() {
 		_ = s.conn.Close()
@@ -353,19 +313,14 @@ func (s *Session) CloseConnection() {
 	})
 }
 
-// Addr returns the net.Addr of the client.
 func (s *Session) Addr() net.Addr {
 	return s.conn.RemoteAddr()
 }
 
-// Latency returns the latency of the connection.
 func (s *Session) Latency() time.Duration {
 	return s.conn.Latency()
 }
 
-// withControllable runs f with the current Controllable on its world owner.
-// It is for off-owner session goroutines; callbacks that already have a
-// *world.Tx should use it directly instead.
 func (s *Session) withControllable(ctx context.Context, f func(tx *world.Tx, c Controllable) error) error {
 	_, err := world.CallRef(ctx, world.NewEntityRef[Controllable](s.ent), func(tx *world.Tx, c Controllable) (struct{}, error) {
 		return struct{}{}, f(tx, c)
@@ -373,32 +328,24 @@ func (s *Session) withControllable(ctx context.Context, f func(tx *world.Tx, c C
 	return err
 }
 
-// sessionOwnerStopped reports whether err means the session's player can no
-// longer run owner callbacks, so session goroutines should stop quietly.
 func sessionOwnerStopped(err error) bool {
 	return errors.Is(err, world.ErrEntityClosed) || errors.Is(err, world.ErrWorldClosed) || errors.Is(err, world.ErrTaskCancelled)
 }
 
-// ClientData returns the login.ClientData of the underlying *minecraft.Conn.
 func (s *Session) ClientData() login.ClientData {
 	return s.conn.ClientData()
 }
 
-// handlePackets continuously handles incoming packets from the connection. It processes them accordingly.
-// Once the connection is closed, handlePackets will return.
 func (s *Session) handlePackets() {
 	defer func() {
-		// First close the Controllable. This might lead to a world change
-		// (player might be dead while disconnecting, in which case it will
-		// respawn first).
+
 		if err := s.withControllable(context.Background(), func(_ *world.Tx, c Controllable) error {
 			_ = c.Close()
 			return nil
 		}); err != nil && !sessionOwnerStopped(err) {
 			s.conf.Log.Debug("close controllable: " + err.Error())
 		}
-		// Because the player might no longer be in the same world after
-		// closing, we create a new transaction
+
 		if err := s.withControllable(context.Background(), func(tx *world.Tx, c Controllable) error {
 			s.Close(tx, c)
 			return nil
@@ -424,8 +371,6 @@ func (s *Session) handlePackets() {
 	}
 }
 
-// background performs background tasks of the Session. This includes chunk sending and automatic command updating.
-// background returns when the Session's connection is closed using CloseConnection.
 func (s *Session) background() {
 	var (
 		r          map[string]map[int]cmd.Runnable
@@ -454,12 +399,11 @@ func (s *Session) background() {
 		case <-t.C:
 			if err := s.withControllable(context.Background(), func(tx *world.Tx, c Controllable) error {
 				if i++; i%20 == 0 {
-					// Enum resending happens relatively often and frequent updates are more important than with full
-					// command changes. Those are generally only related to permission changes, which doesn't happen often.
+
 					r = s.resendEnums(enums, enumValues, softEnums, r, c)
 				}
 				if i%100 == 0 {
-					// Try to resend commands only every 5 seconds.
+
 					if r, ok = s.resendCommands(r, c, softEnums); ok {
 						enums, enumValues = s.enums(c)
 					}
@@ -478,8 +422,6 @@ func (s *Session) background() {
 	}
 }
 
-// sendChunks sends the next up to 4 chunks to the connection. What chunks are loaded depends on the connection of
-// the chunk loader and the chunks that were previously loaded.
 func (s *Session) sendChunks(tx *world.Tx, c Controllable) {
 	var worldSwitched bool
 	if w := tx.World(); s.chunkLoader.World() != w && w != nil {
@@ -507,7 +449,6 @@ func (s *Session) sendChunks(tx *world.Tx, c Controllable) {
 	s.chunkLoader.Load(tx, toLoad)
 }
 
-// handleWorldSwitch handles the player of the Session switching worlds.
 func (s *Session) handleWorldSwitch(w *world.World, tx *world.Tx, c Controllable) {
 	if s.conn.ClientCacheEnabled() {
 		s.blobMu.Lock()
@@ -525,8 +466,6 @@ func (s *Session) handleWorldSwitch(w *world.World, tx *world.Tx, c Controllable
 	s.chunkLoader.ChangeWorld(tx, w)
 }
 
-// changeDimension changes the dimension of the client. If silent is set to true, the portal noise will be stopped
-// immediately.
 func (s *Session) changeDimension(dim int32, silent bool, c Controllable) {
 	s.changingDimension.Store(true)
 	h := s.handlers[packet.IDServerBoundLoadingScreen].(*ServerBoundLoadingScreenHandler)
@@ -541,26 +480,20 @@ func (s *Session) changeDimension(dim int32, silent bool, c Controllable) {
 	s.writePacket(&packet.StopSound{StopAll: silent})
 	s.writePacket(&packet.PlayStatus{Status: packet.PlayStatusPlayerSpawn})
 
-	// As of v1.19.50, the dimension ack that is meant to be sent by the client is now sent by the server. The client
-	// still sends the ack, but after the server has sent it. Thanks to Mojang for another groundbreaking change.
 	s.writePacket(&packet.PlayerAction{
 		EntityRuntimeID: selfEntityRuntimeID,
 		ActionType:      protocol.PlayerActionDimensionChangeDone,
 	})
 }
 
-// ChangingDimension returns whether the session is currently changing dimension or not.
 func (s *Session) ChangingDimension() bool {
 	return s.changingDimension.Load()
 }
 
-// ChunkRadius returns the chunk radius of the session.
 func (s *Session) ChunkRadius() int32 {
 	return s.chunkRadius
 }
 
-// handlePacket handles an incoming packet, processing it accordingly. If the packet had invalid data or was
-// otherwise not valid in its context, an error is returned.
 func (s *Session) handlePacket(pk packet.Packet, tx *world.Tx, c Controllable) (err error) {
 	handler, ok := s.handlers[pk.ID()]
 	if !ok {
@@ -568,7 +501,7 @@ func (s *Session) handlePacket(pk packet.Packet, tx *world.Tx, c Controllable) (
 		return nil
 	}
 	if handler == nil {
-		// A nil handler means it was explicitly unhandled.
+
 		return nil
 	}
 	if err := handler.Handle(pk, s, tx, c); err != nil {
@@ -577,11 +510,10 @@ func (s *Session) handlePacket(pk packet.Packet, tx *world.Tx, c Controllable) (
 	return nil
 }
 
-// registerHandlers registers all packet handlers found in the packetHandler package.
 func (s *Session) registerHandlers() {
 	s.handlers = map[uint32]packetHandler{
 		packet.IDActorEvent:                nil,
-		packet.IDAdventureSettings:         nil, // Deprecated, the client still sends this though.
+		packet.IDAdventureSettings:         nil,
 		packet.IDAnimate:                   nil,
 		packet.IDAnvilDamage:               nil,
 		packet.IDBlockActorData:            &BlockActorDataHandler{},
@@ -614,8 +546,7 @@ func (s *Session) registerHandlers() {
 		packet.IDText:                      &TextHandler{},
 		packet.IDServerBoundLoadingScreen:  &ServerBoundLoadingScreenHandler{},
 		packet.IDServerBoundDiagnostics:    &ServerBoundDiagnosticsHandler{},
-		// Stonecutter crafting is resolved from the recipe network ID in the
-		// item stack request, so the selected recipe index is not needed.
+
 		packet.IDServerboundStonecutterSetRecipe: nil,
 		packet.IDServerboundCursorItemDrag:       nil,
 		packet.IDServerboundMatchmakingCancel:    nil,
@@ -623,7 +554,6 @@ func (s *Session) registerHandlers() {
 	}
 }
 
-// writePacket writes a packet to the session's connection if it is not Nop.
 func (s *Session) writePacket(pk packet.Packet) {
 	if s == Nop {
 		return
@@ -634,13 +564,10 @@ func (s *Session) writePacket(pk packet.Packet) {
 	}
 }
 
-// actorIdentifier represents the structure of an actor identifier sent over the network.
 type actorIdentifier struct {
-	// ID is a unique namespaced identifier for the entity.
 	ID string `nbt:"id"`
 }
 
-// sendAvailableEntities sends all registered entities to the player.
 func (s *Session) sendAvailableEntities(w *world.World) {
 	var identifiers []actorIdentifier
 	for _, t := range w.EntityRegistry().Types() {

@@ -4,24 +4,18 @@ import (
 	"github.com/df-mc/dragonfly/server/block/cube"
 )
 
-// loadedSource is a BlockSource reading from the chunks a World has loaded. Positions in an unloaded
-// chunk or outside the World's Range read as air.
 type loadedSource struct{ w *World }
 
-// Block ...
 func (s loadedSource) Block(pos cube.Pos) Block {
 	b, _ := s.w.blockLoaded(pos)
 	return b
 }
 
-// derivedBlock is a StateDeriver found in a chunk at a position.
 type derivedBlock struct {
 	pos cube.Pos
 	b   StateDeriver
 }
 
-// deriveStates recalculates the derived states of the chunk at centre and of the chunks around it, so
-// that a chunk that was missing neighbours earlier is upgraded once the chunk completing it is loaded.
 func (w *World) deriveStates(centre ChunkPos) {
 	for x := int32(-1); x <= 1; x++ {
 		for z := int32(-1); z <= 1; z++ {
@@ -33,9 +27,6 @@ func (w *World) deriveStates(centre ChunkPos) {
 	}
 }
 
-// deriveChunkStates recalculates the derived states of the chunk at pos. Blocks on the edge of a chunk
-// derive their state partly from the chunk next to it, so the chunk is left marked and untouched until
-// every chunk around it is loaded.
 func (w *World) deriveChunkStates(pos ChunkPos, c *Column) {
 	for x := int32(-1); x <= 1; x++ {
 		for z := int32(-1); z <= 1; z++ {
@@ -56,23 +47,18 @@ func (w *World) deriveChunkStates(pos ChunkPos, c *Column) {
 		if derived == Block(f.b) {
 			continue
 		}
-		// Written straight into the chunk rather than through Tx.SetBlock, which would run the
-		// neighbour updates of a state that was only ever wrong in memory.
+
 		c.SetBlock(uint8(f.pos[0]), int16(f.pos[1]), uint8(f.pos[2]), 0, w.conf.Blocks.BlockRuntimeID(derived))
 		c.modified = true
-		// Saved ticks name the state the block was loaded with, so they follow it to its derived state.
+
 		w.scheduledUpdates.retarget(w.conf.Blocks, f.pos, Block(f.b), derived)
 
-		// A chunk whose neighbours arrived after it was sent is upgraded while viewers already hold
-		// the state it was loaded with, so they are told about the block themselves.
 		for _, v := range c.viewers {
 			v.ViewBlockUpdate(f.pos, derived, 0)
 		}
 	}
 }
 
-// derivedBlocks returns every StateDeriver in the chunk at pos. Sub chunks are filtered on their
-// palette first, so that one holding none of them is skipped without reading any block in it.
 func (w *World) derivedBlocks(pos ChunkPos, c *Column) []derivedBlock {
 	var found []derivedBlock
 	baseX, baseZ := int(pos[0])<<4, int(pos[1])<<4
@@ -83,7 +69,6 @@ func (w *World) derivedBlocks(pos ChunkPos, c *Column) []derivedBlock {
 		storage := sub.Layer(0)
 		palette := storage.Palette()
 
-		// derivers maps palette indices holding a StateDeriver to that block, and stays nil if none do.
 		var derivers map[uint16]StateDeriver
 		for i := 0; i < palette.Len(); i++ {
 			b, ok := w.conf.Blocks.BlockByRuntimeID(palette.Value(uint16(i)))

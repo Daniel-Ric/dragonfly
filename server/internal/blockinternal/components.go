@@ -9,7 +9,6 @@ import (
 	"github.com/go-gl/mathgl/mgl64"
 )
 
-// Components returns all the components for the custom block, including permutations and properties.
 func Components(identifier string, b world.CustomBlock, blockID int32) map[string]any {
 	components := componentsFromProperties(b.Properties())
 	builder := NewComponentBuilder(identifier, components, blockID)
@@ -24,9 +23,7 @@ func Components(identifier string, b world.CustomBlock, blockID int32) map[strin
 		})
 	}
 	if _, ok := b.(block.Breakable); ok {
-		// The component's value is the seconds the client takes to destroy the block.
-		// Bedrock has no per-tool speed component, so the bare-handed
-		// duration is the only one a static definition can carry.
+
 		seconds := block.BreakDuration(b, item.Stack{}, block.BreakContext{}).Seconds()
 		builder.AddComponent("minecraft:destructible_by_mining", map[string]any{"value": float32(seconds)})
 	}
@@ -54,8 +51,6 @@ func Components(identifier string, b world.CustomBlock, blockID int32) map[strin
 	return builder.Construct()
 }
 
-// componentsFromProperties builds a base components map that includes all the common data between a regular block and
-// a custom permutation.
 func componentsFromProperties(props customblock.Properties) map[string]any {
 	components := make(map[string]any)
 	if props.CollisionBox != (cube.BBox{}) {
@@ -108,7 +103,6 @@ func componentsFromProperties(props customblock.Properties) map[string]any {
 	return components
 }
 
-// collisionBoxComponent returns the component data for a collision box, using absolute min/max coordinates in pixels.
 func collisionBoxComponent(box cube.BBox) map[string]any {
 	min, max := box.Min(), box.Max()
 	return map[string]any{
@@ -126,8 +120,6 @@ func collisionBoxComponent(box cube.BBox) map[string]any {
 	}
 }
 
-// selectionBoxComponent returns the component data for a selection box, translating coordinates to the origin/size
-// format the client expects.
 func selectionBoxComponent(box cube.BBox) map[string]any {
 	min, max := box.Min(), box.Max()
 	originX, originY, originZ := min.X()*16, min.Y()*16, min.Z()*16

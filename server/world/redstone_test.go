@@ -695,7 +695,6 @@ func TestScheduledTickQueueExecutesEarlierDueTickBeforeLaterTick(t *testing.T) {
 
 type scheduledTickTestBlock struct{}
 
-// Test counters below are package-level because block instances are registry values; tests using them must stay serial.
 var scheduledTickTestBlockTicks *int
 
 func (scheduledTickTestBlock) ScheduledTick(cube.Pos, *Tx, *rand.Rand) {

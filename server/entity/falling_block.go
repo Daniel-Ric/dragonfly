@@ -6,7 +6,6 @@ import (
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-// NewFallingBlock creates a new FallingBlock entity.
 func NewFallingBlock(opts world.EntitySpawnOpts, block world.Block) *world.EntityHandle {
 	conf := fallingBlockConf
 	conf.Block = block
@@ -18,7 +17,6 @@ var fallingBlockConf = FallingBlockBehaviourConfig{
 	Drag:    0.02,
 }
 
-// FallingBlockType is a world.EntityType implementation for FallingBlock.
 var FallingBlockType fallingBlockType
 
 type fallingBlockType struct{}

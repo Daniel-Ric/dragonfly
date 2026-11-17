@@ -16,14 +16,12 @@ var (
 	_ world.ScheduledTicker            = RedstoneTorch{}
 )
 
-// RedstoneTorch is a non-solid block that emits light and provides a full-strength redstone signal when lit.
 type RedstoneTorch struct {
 	transparent
 	empty
 
-	// Facing is the direction from the torch to the block it is attached to.
 	Facing cube.Face
-	// Lit indicates whether the redstone torch is currently lit and emitting power.
+
 	Lit bool
 }
 
@@ -77,7 +75,6 @@ func (t RedstoneTorch) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx
 	return ok
 }
 
-// NeighbourUpdateTick breaks unsupported torches and otherwise schedules inverse-state refreshes.
 func (t RedstoneTorch) NeighbourUpdateTick(pos, changed cube.Pos, tx *world.Tx) {
 	facing := t.facing()
 	if !tx.Block(pos.Side(facing)).Model().FaceSolid(pos.Side(facing), facing.Opposite(), tx) {
@@ -96,7 +93,6 @@ func (t RedstoneTorch) NeighbourUpdateTick(pos, changed cube.Pos, tx *world.Tx) 
 	tx.ScheduleBlockUpdate(pos, t, redstoneTicks(1))
 }
 
-// ScheduledTick refreshes the lit state after the torch's one-redstone-tick inversion delay.
 func (t RedstoneTorch) ScheduledTick(pos cube.Pos, tx *world.Tx, _ *rand.Rand) {
 	if tx == nil {
 		return
@@ -127,8 +123,6 @@ func (t RedstoneTorch) ScheduledTick(pos cube.Pos, tx *world.Tx, _ *rand.Rand) {
 	}
 }
 
-// redstoneTorchAt returns the live redstone torch at pos. Scheduled tick callers may carry stale block state, so
-// mutation paths must reload the world block before writing torch state back.
 func redstoneTorchAt(pos cube.Pos, tx *world.Tx) (RedstoneTorch, bool) {
 	t, ok := tx.Block(pos).(RedstoneTorch)
 	if !ok {
@@ -137,7 +131,6 @@ func redstoneTorchAt(pos cube.Pos, tx *world.Tx) (RedstoneTorch, bool) {
 	return t, ok
 }
 
-// RedstonePower emits power from every side except the attached block while lit.
 func (t RedstoneTorch) RedstonePower(_ cube.Pos, _ *world.Tx, face cube.Face) int {
 	if t.Lit && face != t.facing() {
 		return 15
@@ -145,7 +138,6 @@ func (t RedstoneTorch) RedstonePower(_ cube.Pos, _ *world.Tx, face cube.Face) in
 	return 0
 }
 
-// RedstoneStrongPower strongly powers the block above the torch while lit.
 func (t RedstoneTorch) RedstoneStrongPower(pos cube.Pos, tx *world.Tx, face cube.Face) int {
 	if face == cube.FaceUp {
 		return t.RedstonePower(pos, tx, face)
@@ -153,7 +145,6 @@ func (t RedstoneTorch) RedstoneStrongPower(pos cube.Pos, tx *world.Tx, face cube
 	return 0
 }
 
-// RedstonePowerActionUpdate schedules torch refreshes and keeps burnout from self-recovering through its own loop.
 func (t RedstoneTorch) RedstonePowerActionUpdate(pos cube.Pos, tx *world.Tx, update world.RedstoneUpdate) {
 	if tx == nil {
 		return
@@ -178,7 +169,6 @@ func (t RedstoneTorch) RedstonePowerActionUpdate(pos cube.Pos, tx *world.Tx, upd
 	tx.ScheduleBlockUpdate(pos, t, redstoneTicks(1))
 }
 
-// attachmentPowered reports whether the block the torch is attached to is powered.
 func (t RedstoneTorch) attachmentPowered(pos cube.Pos, tx *world.Tx) bool {
 	if tx == nil {
 		return false
@@ -195,7 +185,6 @@ func (t RedstoneTorch) attachmentPowered(pos cube.Pos, tx *world.Tx) bool {
 	return world.RedstoneFullPowerConductor(attached, attachedBlock, tx) && tx.RedstoneConductivePower(attached) > 0
 }
 
-// recoverBurnout reports whether an update should relight a burned-out torch.
 func (t RedstoneTorch) recoverBurnout(pos, changed cube.Pos, tx *world.Tx, recoverable, changedRedstoneRelevant, attachmentPowered bool) bool {
 	if changed == pos || attachmentPowered {
 		return false
@@ -210,8 +199,6 @@ func (t RedstoneTorch) recoverBurnout(pos, changed cube.Pos, tx *world.Tx, recov
 	return recoverable && touchesRecoveryArea
 }
 
-// changeTouchesRecoveryArea reports whether changed is close enough to the torch, its input, or an output wire directly
-// beside it to count as a real neighbour update. A dust line extending straight away from the torch is not local.
 func (t RedstoneTorch) changeTouchesRecoveryArea(pos, changed cube.Pos, tx *world.Tx) bool {
 	inputPos := pos.Side(t.facing())
 	if changed == inputPos {
@@ -239,7 +226,6 @@ func (t RedstoneTorch) changeTouchesRecoveryArea(pos, changed cube.Pos, tx *worl
 	return false
 }
 
-// redstoneTorchSelfTriggered reports whether this update came from the torch's own scheduled output propagation.
 func redstoneTorchSelfTriggered(pos cube.Pos, update world.RedstoneUpdate) bool {
 	if update.Cause != world.RedstoneUpdateCauseScheduledTick {
 		return false
@@ -271,7 +257,6 @@ func (t RedstoneTorch) EncodeBlock() (name string, properties map[string]any) {
 	return name, map[string]any{"torch_facing_direction": direction}
 }
 
-// redstoneTorchFallbackSides lists the faces to check for placing a redstone torch on a non-solid block.
 var redstoneTorchFallbackSides = [...]cube.Face{
 	cube.FaceSouth,
 	cube.FaceWest,
@@ -280,7 +265,6 @@ var redstoneTorchFallbackSides = [...]cube.Face{
 	cube.FaceDown,
 }
 
-// findTorchPlacementFace finds a valid face for placing a redstone torch on a non-solid block.
 func findTorchPlacementFace(pos cube.Pos, tx *world.Tx) (cube.Face, bool) {
 	for _, side := range redstoneTorchFallbackSides {
 		if tx.Block(pos.Side(side)).Model().FaceSolid(pos.Side(side), side.Opposite(), tx) {

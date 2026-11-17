@@ -9,9 +9,6 @@ import (
 	"github.com/df-mc/dragonfly/server/world/particle"
 )
 
-// NewLingeringPotion creates a new lingering potion. LingeringPotion is a
-// variant of a splash potion that can be thrown to leave clouds with status
-// effects that linger on the ground in an area.
 func NewLingeringPotion(opts world.EntitySpawnOpts, t potion.Potion, owner world.Entity) *world.EntityHandle {
 	colour, _ := effect.ResultingColour(t.Effects())
 
@@ -23,7 +20,6 @@ func NewLingeringPotion(opts world.EntitySpawnOpts, t potion.Potion, owner world
 	return opts.New(LingeringPotionType, conf)
 }
 
-// LingeringPotionType is a world.EntityType implementation for LingeringPotion.
 var LingeringPotionType lingeringPotionType
 
 type lingeringPotionType struct{}

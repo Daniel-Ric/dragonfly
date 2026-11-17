@@ -5,9 +5,6 @@ import (
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-// encodeSlabBlock encodes the provided block in to an identifier and meta value that can be used to encode the slab.
-// halfFlattened is a temporary hack for a stone_block_slab which has been flattened but double_stone_block_slab
-// has not. This can be removed in 1.21.10 where they have flattened all slab types.
 func encodeSlabBlock(block world.Block, double bool) (id string, suffix string) {
 	suffix = "_slab"
 	if double {
@@ -171,7 +168,6 @@ func encodeSlabBlock(block world.Block, double bool) (id string, suffix string) 
 	panic("invalid block used for slab")
 }
 
-// SlabBlocks returns a list of all possible blocks for a slab.
 func SlabBlocks() []world.Block {
 	b := []world.Block{
 		Andesite{Polished: true},

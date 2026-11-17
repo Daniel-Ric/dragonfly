@@ -8,23 +8,17 @@ import (
 	"time"
 )
 
-// Log is a naturally occurring block found in trees, primarily used to create planks. It comes in six
-// species: oak, spruce, birch, jungle, acacia, and dark oak.
-// Stripped log is a variant obtained by using an axe on a log.
 type Log struct {
 	solid
 	bass
 
-	// Wood is the type of wood of the log. This field must have one of the values found in the material
-	// package.
 	Wood WoodType
-	// Stripped specifies if the log is stripped or not.
+
 	Stripped bool
-	// Axis is the axis which the log block faces.
+
 	Axis cube.Axis
 }
 
-// FlammabilityInfo ...
 func (l Log) FlammabilityInfo() FlammabilityInfo {
 	if !l.Wood.Flammable() {
 		return newFlammabilityInfo(0, 0, false)
@@ -32,22 +26,19 @@ func (l Log) FlammabilityInfo() FlammabilityInfo {
 	return newFlammabilityInfo(5, 5, true)
 }
 
-// BreakInfo ...
 func (l Log) BreakInfo() BreakInfo {
 	breakInfo := newBreakInfo(2, alwaysHarvestable, axeEffective, oneOf(l))
 	if l.Wood == MangroveWood() && !l.Stripped {
-		// Mangrove logs have a much lower blast resistance than all other logs.
+
 		return breakInfo.withBlastResistance(0.4)
 	}
 	return breakInfo
 }
 
-// SmeltInfo ...
 func (Log) SmeltInfo() item.SmeltInfo {
 	return newSmeltInfo(item.NewStack(item.Charcoal{}, 1), 0.15)
 }
 
-// FuelInfo ...
 func (l Log) FuelInfo() item.FuelInfo {
 	if !l.Wood.Flammable() {
 		return item.FuelInfo{}
@@ -55,7 +46,6 @@ func (l Log) FuelInfo() item.FuelInfo {
 	return newFuelInfo(time.Second * 15)
 }
 
-// UseOnBlock handles the rotational placing of logs.
 func (l Log) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *world.Tx, user item.User, ctx *item.UseContext) (used bool) {
 	pos, face, used = firstReplaceable(tx, pos, face, l)
 	if !used {
@@ -67,12 +57,10 @@ func (l Log) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *world.Tx
 	return placed(ctx)
 }
 
-// Strip ...
 func (l Log) Strip() (world.Block, world.Sound, bool) {
 	return Log{Axis: l.Axis, Wood: l.Wood, Stripped: true}, nil, !l.Stripped
 }
 
-// EncodeItem ...
 func (l Log) EncodeItem() (name string, meta int16) {
 	if !l.Stripped {
 		switch l.Wood {
@@ -90,7 +78,6 @@ func (l Log) EncodeItem() (name string, meta int16) {
 	}
 }
 
-// EncodeBlock ...
 func (l Log) EncodeBlock() (name string, properties map[string]any) {
 	if !l.Stripped {
 		switch l.Wood {
@@ -108,7 +95,6 @@ func (l Log) EncodeBlock() (name string, properties map[string]any) {
 	}
 }
 
-// allLogs returns a list of all possible log states.
 func allLogs() (logs []world.Block) {
 	for _, w := range WoodTypes() {
 		if w == BambooWood() {

@@ -7,8 +7,6 @@ import (
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-// DefaultRegistry is a world.EntityRegistry that registers all default entities
-// implemented by Dragonfly.
 var DefaultRegistry = conf.New([]world.EntityType{
 	AreaEffectCloudType,
 	ArrowType,

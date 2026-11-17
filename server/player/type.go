@@ -6,7 +6,6 @@ import (
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-// Type is a world.EntityType implementation for Player.
 var Type ptype
 
 type ptype struct{}

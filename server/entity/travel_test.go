@@ -205,7 +205,7 @@ func TestEntTravelsThroughEndPortal(t *testing.T) {
 		if got := e.Position(); !got.ApproxEqual(want) {
 			t.Fatalf("entity position after End travel = %v, want %v", got, want)
 		}
-		// Spawn platform: 5x5 obsidian at y=48 around x=100, z=0.
+
 		for dx := -2; dx <= 2; dx++ {
 			for dz := -2; dz <= 2; dz++ {
 				p := cube.Pos{100 + dx, 48, dz}
@@ -293,7 +293,6 @@ func TestPortalTravelComputerDelayedTravel(t *testing.T) {
 			t.Fatal("enterPortal() did not start the portal timer")
 		}
 
-		// Backdate the timer to simulate the entity having stood in the portal for four seconds.
 		tc.start = time.Now().Add(-time.Second * 4)
 		if destination := tc.enterPortal(tx, world.Nether); destination != nether {
 			t.Fatalf("enterPortal() destination after portal timer = %v, want the Nether", destination)
@@ -334,7 +333,6 @@ func TestEntPortalTravelWithoutDestinationPortal(t *testing.T) {
 		(block.Portal{Axis: cube.Z}).EntityInside(cube.PosFromVec3(sourcePos), tx, e)
 	})
 
-	// The cooldown is stamped once the travel attempt finishes, after the entity was returned to the source world.
 	deadline := time.Now().Add(2 * time.Second)
 	for {
 		tc.mu.Lock()
@@ -441,7 +439,6 @@ func TestFallingBlockDoesNotTravelThroughPortal(t *testing.T) {
 		(block.Portal{Axis: cube.Z}).EntityInside(cube.PosFromVec3(sourcePos), tx, e)
 	})
 
-	// Portal travel finishes asynchronously, so give it time to wrongly happen before asserting nothing moved.
 	time.Sleep(100 * time.Millisecond)
 	if !entityInWorld(handle, overworld) {
 		t.Fatal("falling block left the source world through a portal")
@@ -469,7 +466,6 @@ func TestEntPortalTravelCreatesPortal(t *testing.T) {
 	})
 }
 
-// portalWorlds returns an Overworld and Nether world linked to each other through portals.
 func portalWorlds(t *testing.T) (overworld, nether *world.World) {
 	t.Helper()
 	overworld = world.Config{PortalDestination: func(dim world.Dimension) *world.World {
@@ -498,7 +494,6 @@ func mustDo(t *testing.T, w *world.World, f func(tx *world.Tx)) {
 	}
 }
 
-// testPortalCreatorConfig configures a test entity that may create destination portals, like a player.
 type testPortalCreatorConfig struct{}
 
 func (testPortalCreatorConfig) Apply(data *world.EntityData) {

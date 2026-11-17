@@ -20,27 +20,20 @@ import (
 	"github.com/sandertv/gophertunnel/minecraft/nbt"
 )
 
-// DB implements a world provider for the Minecraft world format, which
-// is based on a leveldb database.
 type DB struct {
-	conf Config
-	ldb  *leveldb.DB
-	dir  string
-	ldat *leveldat.Data
-	set  *world.Settings
+	conf        Config
+	ldb         *leveldb.DB
+	dir         string
+	ldat        *leveldat.Data
+	set         *world.Settings
+	levelSource map[string]any
 }
 
-// Open creates a new provider reading and writing from/to files under the path
-// passed using default options. If a world is present at the path, Open will
-// parse its data and initialise the world with it. If the data cannot be
-// parsed, an error is returned.
 func Open(dir string) (*DB, error) {
 	var conf Config
 	return conf.Open(dir)
 }
 
-// SetBlockRegistry updates the block registry used for chunk and scheduled update encoding/decoding.
-// It should be called before any columns are loaded or stored.
 func (db *DB) SetBlockRegistry(br world.BlockRegistry) {
 	if br == nil {
 		br = world.DefaultBlockRegistry
@@ -49,24 +42,20 @@ func (db *DB) SetBlockRegistry(br world.BlockRegistry) {
 	db.conf.Blocks = br
 }
 
-// Settings returns the world.Settings of the world loaded by the DB.
 func (db *DB) Settings() *world.Settings {
 	return db.set
 }
 
-// SaveSettings saves the world.Settings passed to the level.dat.
 func (db *DB) SaveSettings(s *world.Settings) {
 	db.ldat.PutSettings(s)
 }
 
-// playerData holds the fields that indicate where player data is stored for a player with a specific UUID.
 type playerData struct {
 	UUID         string `nbt:"MsaId"`
 	ServerID     string `nbt:"ServerId"`
 	SelfSignedID string `nbt:"SelfSignedId"`
 }
 
-// LoadPlayerSpawnPosition loads the players spawn position stored in the level.dat from their UUID.
 func (db *DB) LoadPlayerSpawnPosition(id uuid.UUID) (pos cube.Pos, exists bool, err error) {
 	serverData, _, exists, err := db.loadPlayerData(id)
 	if !exists || err != nil {
@@ -79,7 +68,6 @@ func (db *DB) LoadPlayerSpawnPosition(id uuid.UUID) (pos cube.Pos, exists bool, 
 	return cube.Pos{int(x.(int32)), int(y.(int32)), int(z.(int32))}, true, nil
 }
 
-// loadPlayerData loads the data stored in a LevelDB database for a specific UUID.
 func (db *DB) loadPlayerData(id uuid.UUID) (serverData map[string]interface{}, key string, exists bool, err error) {
 	data, err := db.ldb.Get([]byte("player_"+id.String()), nil)
 	if errors.Is(err, leveldb.ErrNotFound) {
@@ -106,7 +94,6 @@ func (db *DB) loadPlayerData(id uuid.UUID) (serverData map[string]interface{}, k
 	return serverData, d.ServerID, true, nil
 }
 
-// SavePlayerSpawnPosition saves the player spawn position passed to the levelDB database.
 func (db *DB) SavePlayerSpawnPosition(id uuid.UUID, pos cube.Pos) error {
 	_, err := db.ldb.Get([]byte("player_"+id.String()), nil)
 	d := make(map[string]interface{})
@@ -135,9 +122,6 @@ func (db *DB) SavePlayerSpawnPosition(id uuid.UUID, pos cube.Pos) error {
 	return nil
 }
 
-// LoadColumn reads a world.Column from the DB at a position and dimension in
-// the DB. If no column at that position exists, errors.Is(err,
-// leveldb.ErrNotFound) equals true.
 func (db *DB) LoadColumn(pos world.ChunkPos, dim world.Dimension) (*chunk.Column, error) {
 	k := dbKey{pos: pos, dim: dim}
 	col, err := db.column(k)
@@ -158,21 +142,50 @@ func (db *DB) column(k dbKey) (*chunk.Column, error) {
 		return nil, fmt.Errorf("read version: %w", err)
 	}
 	if ver != chunkVersion {
+		if ver > chunkVersion {
+			return nil, fmt.Errorf("chunk format version %d is newer than supported version %d; update CraftBox before importing this world", ver, chunkVersion)
+		}
 		db.conf.Log.Debug("column: unsupported chunk version, trying to load anyway", "X", k.pos[0], "Z", k.pos[1], "dimension", fmt.Sprint(k.dim), "ver", ver)
 	}
+	var legacyBiomes []byte
 	cdata.Biomes, err = db.biomes(k)
 	if err != nil && !errors.Is(err, leveldb.ErrNotFound) {
-		// Some chunks still use 2D chunk data and might not have this field, in
-		// which case we can just move on.
+
 		return nil, fmt.Errorf("read biomes: %w", err)
 	}
-	cdata.SubChunks, err = db.subChunks(k)
+	if errors.Is(err, leveldb.ErrNotFound) {
+		legacyBiomes, err = db.ldb.Get(k.Sum(key2DData), nil)
+		if err != nil && !errors.Is(err, leveldb.ErrNotFound) {
+			return nil, fmt.Errorf("read legacy biomes: %w", err)
+		}
+		if err == nil && len(legacyBiomes) != 768 {
+			return nil, fmt.Errorf("invalid legacy 2D biome/height data: expected 768 bytes, got %d", len(legacyBiomes))
+		}
+	}
+	r, err := db.columnRange(k, cdata.Biomes)
+	if err != nil {
+		return nil, fmt.Errorf("read column height: %w", err)
+	}
+	if len(legacyBiomes) > 0 && k.dim == world.Overworld {
+		r = cube.Range{0, 255}
+	}
+	cdata.SubChunks, err = db.subChunks(k, r)
 	if err != nil {
 		return nil, fmt.Errorf("read sub chunks: %w", err)
 	}
-	col.Chunk, err = chunk.DiskDecode(db.conf.Blocks, cdata, k.dim.Range())
+	col.Chunk, err = chunk.DiskDecode(db.conf.Blocks, cdata, r)
 	if err != nil {
 		return nil, fmt.Errorf("decode chunk data: %w", err)
+	}
+	if len(legacyBiomes) > 0 {
+		for x := uint8(0); x < 16; x++ {
+			for z := uint8(0); z < 16; z++ {
+				id := uint32(legacyBiomes[512+int(z)*16+int(x)])
+				for y := r.Min(); y <= r.Max(); y++ {
+					col.Chunk.SetBiome(x, int16(y), z, id)
+				}
+			}
+		}
 	}
 	legacy, err := db.legacyStates(k)
 	if err != nil {
@@ -183,12 +196,12 @@ func (db *DB) column(k dbKey) (*chunk.Column, error) {
 	}
 	col.Entities, err = db.entities(k)
 	if err != nil && !errors.Is(err, leveldb.ErrNotFound) {
-		// Not all chunks need to have entities, so an ErrNotFound is fine here.
+
 		return nil, fmt.Errorf("read entities: %w", err)
 	}
 	col.BlockEntities, err = db.blockEntities(k)
 	if err != nil && !errors.Is(err, leveldb.ErrNotFound) {
-		// Same as with entities, an ErrNotFound is fine here.
+
 		return nil, fmt.Errorf("read block entities: %w", err)
 	}
 	col.ScheduledBlocks, col.Tick, err = db.scheduledUpdates(k)
@@ -198,7 +211,6 @@ func (db *DB) column(k dbKey) (*chunk.Column, error) {
 	return col, nil
 }
 
-// legacyStates reports whether the chunk was saved with keyLegacyStates present.
 func (db *DB) legacyStates(k dbKey) (bool, error) {
 	_, err := db.ldb.Get(k.Sum(keyLegacyStates), nil)
 	if errors.Is(err, leveldb.ErrNotFound) {
@@ -213,8 +225,7 @@ func (db *DB) legacyStates(k dbKey) (bool, error) {
 func (db *DB) version(k dbKey) (byte, error) {
 	p, err := db.ldb.Get(k.Sum(keyVersion), nil)
 	if errors.Is(err, leveldb.ErrNotFound) {
-		// Although the version at `keyVersion` may not be found, there is
-		// another `keyVersionOld` where the version may be found.
+
 		if p, err = db.ldb.Get(k.Sum(keyVersionOld), nil); err != nil {
 			return 0, err
 		}
@@ -233,16 +244,14 @@ func (db *DB) biomes(k dbKey) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The first 512 bytes is a heightmap (16*16 int16s), the biomes follow. We
-	// calculate a heightmap on startup so the heightmap can be discarded.
+
 	if n := len(biomes); n <= 512 {
 		return nil, fmt.Errorf("expected at least 513 bytes for 3D data, got %v", n)
 	}
 	return biomes[512:], nil
 }
 
-func (db *DB) subChunks(k dbKey) ([][]byte, error) {
-	r := k.dim.Range()
+func (db *DB) subChunks(k dbKey, r cube.Range) ([][]byte, error) {
 	sub := make([][]byte, (r.Height()>>4)+1)
 
 	var err error
@@ -250,8 +259,7 @@ func (db *DB) subChunks(k dbKey) ([][]byte, error) {
 		y := uint8(i + (r[0] >> 4))
 		sub[i], err = db.ldb.Get(k.Sum(keySubChunkData, y), nil)
 		if errors.Is(err, leveldb.ErrNotFound) {
-			// No sub chunk present at this Y level. We skip this one and move
-			// to the next, which might still be present.
+
 			continue
 		} else if err != nil {
 			return nil, fmt.Errorf("sub chunk %v: %w", int8(i), err)
@@ -261,10 +269,10 @@ func (db *DB) subChunks(k dbKey) ([][]byte, error) {
 }
 
 func (db *DB) entities(k dbKey) ([]chunk.Entity, error) {
-	// https://learn.microsoft.com/en-us/minecraft/creator/documents/actorstorage
+
 	ids, err := db.ldb.Get(append([]byte(keyEntityIdentifiers), index(k.pos, k.dim)...), nil)
 	if err != nil {
-		// Key not found, try old method of loading entities.
+
 		return db.entitiesOld(k)
 	}
 	entities := make([]chunk.Entity, 0, len(ids)/8)
@@ -355,8 +363,6 @@ func (db *DB) scheduledUpdates(k dbKey) ([]chunk.ScheduledBlockUpdate, int64, er
 	return updates, int64(m.CurrentTick), nil
 }
 
-// StoreColumn stores a world.Column at a position and dimension in the DB. An
-// error is returned if storing was unsuccessful.
 func (db *DB) StoreColumn(pos world.ChunkPos, dim world.Dimension, col *chunk.Column) error {
 	k := dbKey{pos: pos, dim: dim}
 	if err := db.storeColumn(k, col); err != nil {
@@ -404,8 +410,6 @@ func (db *DB) storeFinalisation(batch *leveldb.Batch, k dbKey, finalisation uint
 	batch.Put(k.Sum(keyFinalisation), p)
 }
 
-// storeLegacyStates keeps keyLegacyStates while the chunk's derived states are still pending and removes
-// it once they were recalculated, so a chunk saved with defaulted states is not mistaken for an upgraded one.
 func (db *DB) storeLegacyStates(batch *leveldb.Batch, k dbKey, legacy bool) {
 	key := k.Sum(keyLegacyStates)
 	if !legacy {
@@ -418,7 +422,6 @@ func (db *DB) storeLegacyStates(batch *leveldb.Batch, k dbKey, legacy bool) {
 func (db *DB) storeEntities(batch *leveldb.Batch, k dbKey, entities []chunk.Entity) {
 	idsKey := append([]byte(keyEntityIdentifiers), index(k.pos, k.dim)...)
 
-	// load the ids of the previous entities
 	var previousIDs []int64
 	digpPrev, err := db.ldb.Get(idsKey, nil)
 	if err != nil && !errors.Is(err, leveldb.ErrNotFound) {
@@ -442,7 +445,6 @@ func (db *DB) storeEntities(batch *leveldb.Batch, k dbKey, entities []chunk.Enti
 		newIDs = append(newIDs, e.ID)
 	}
 
-	// Remove entities that are no longer referenced.
 	for _, uniqueID := range previousIDs {
 		if !slices.Contains(newIDs, uniqueID) {
 			batch.Delete(entityIndex(uniqueID))
@@ -451,7 +453,7 @@ func (db *DB) storeEntities(batch *leveldb.Batch, k dbKey, entities []chunk.Enti
 	if len(entities) == 0 {
 		batch.Delete(idsKey)
 	} else {
-		// Save the index of entities in the chunk.
+
 		ids := make([]byte, 0, 8*len(newIDs))
 		for _, uniqueID := range newIDs {
 			ids = binary.LittleEndian.AppendUint64(ids, uint64(uniqueID))
@@ -459,7 +461,6 @@ func (db *DB) storeEntities(batch *leveldb.Batch, k dbKey, entities []chunk.Enti
 		batch.Put(idsKey, ids)
 	}
 
-	// Remove old entity data for this chunk.
 	batch.Delete(k.Sum(keyEntitiesOld))
 }
 
@@ -510,10 +511,6 @@ type scheduledUpdates struct {
 	TickList    []map[string]any `nbt:"tickList"`
 }
 
-// NewColumnIterator returns a ColumnIterator that may be used to iterate over all
-// position/chunk pairs in a database.
-// An IteratorRange r may be passed to specify limits in terms of what chunks
-// should be read. r may be set to nil to read all chunks from the DB.
 func (db *DB) NewColumnIterator(r *IteratorRange) *ColumnIterator {
 	if r == nil {
 		r = &IteratorRange{}
@@ -521,38 +518,43 @@ func (db *DB) NewColumnIterator(r *IteratorRange) *ColumnIterator {
 	return newColumnIterator(db, r)
 }
 
-// Close closes the provider, saving any file that might need to be saved, such as the level.dat.
 func (db *DB) Close() error {
+	if db.conf.LDBOptions.ReadOnly {
+		return db.ldb.Close()
+	}
 	db.ldat.LastPlayed = time.Now().Unix()
 
 	var ldat leveldat.LevelDat
-	if err := ldat.Marshal(*db.ldat); err != nil {
-		return fmt.Errorf("close: %w", err)
+	metadata, err := db.encodeMetadata()
+	if err != nil {
+		return errors.Join(fmt.Errorf("close: %w", err), db.ldb.Close())
+	}
+	if err := ldat.Marshal(metadata); err != nil {
+		return errors.Join(fmt.Errorf("close: %w", err), db.ldb.Close())
 	}
 	if err := ldat.WriteFile(filepath.Join(db.dir, "level.dat")); err != nil {
-		return fmt.Errorf("close: %w", err)
+		return errors.Join(fmt.Errorf("close: %w", err), db.ldb.Close())
 	}
 	if err := os.WriteFile(filepath.Join(db.dir, "levelname.txt"), []byte(db.ldat.LevelName), 0644); err != nil {
-		return fmt.Errorf("close: write levelname.txt: %w", err)
+		return errors.Join(fmt.Errorf("close: write levelname.txt: %w", err), db.ldb.Close())
 	}
 	return db.ldb.Close()
 }
 
-// dbKey holds a position and dimension.
 type dbKey struct {
 	pos world.ChunkPos
 	dim world.Dimension
 }
 
-// Sum converts k to its []byte representation and appends p.
 func (k dbKey) Sum(p ...byte) []byte {
 	return append(index(k.pos, k.dim), p...)
 }
 
-// index returns a byte buffer holding the written index of the chunk position passed. If the dimension passed
-// is not world.Overworld, the length of the index returned is 12. It is 8 otherwise.
 func index(position world.ChunkPos, d world.Dimension) []byte {
 	dim, _ := world.DimensionID(d)
+	if stored, ok := d.(interface{ StorageID() int32 }); ok {
+		dim = int(stored.StorageID())
+	}
 	x, z := uint32(position[0]), uint32(position[1])
 	b := make([]byte, 12)
 
@@ -565,8 +567,6 @@ func index(position world.ChunkPos, d world.Dimension) []byte {
 	return b
 }
 
-// blockPosFromNBT returns a position from the X, Y and Z components stored in the NBT data map passed. The
-// map is assumed to have an 'x', 'y' and 'z' key.
 func blockPosFromNBT(data map[string]any) cube.Pos {
 	x, _ := data["x"].(int32)
 	y, _ := data["y"].(int32)

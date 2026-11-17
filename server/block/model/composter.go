@@ -7,14 +7,10 @@ import (
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-// Composter is a model used by composter blocks. It is solid on all sides apart from the top, and the height of the
-// inside area depends on the level of compost inside the composter.
 type Composter struct {
-	// Level is the level of compost inside the composter.
 	Level int
 }
 
-// BBox ...
 func (c Composter) BBox(_ cube.Pos, _ world.BlockSource) []cube.BBox {
 	compostHeight := math.Abs(math.Min(float64(c.Level), 7)*0.125 - 0.0625)
 	return []cube.BBox{
@@ -26,7 +22,6 @@ func (c Composter) BBox(_ cube.Pos, _ world.BlockSource) []cube.BBox {
 	}
 }
 
-// FaceSolid returns true for all faces other than the top.
 func (Composter) FaceSolid(_ cube.Pos, face cube.Face, _ world.BlockSource) bool {
 	return face != cube.FaceUp
 }

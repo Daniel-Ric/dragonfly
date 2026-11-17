@@ -11,24 +11,20 @@ import (
 	"time"
 )
 
-// WoodTrapdoor is a block that can be used as an openable 1x1 barrier.
 type WoodTrapdoor struct {
 	transparent
 	bass
 	sourceWaterDisplacer
 
-	// Wood is the type of wood of the trapdoor. This field must have one of the values found in the material
-	// package.
 	Wood WoodType
-	// Facing is the direction the trapdoor is facing.
+
 	Facing cube.Direction
-	// Open is whether the trapdoor is open.
+
 	Open bool
-	// Top is whether the trapdoor occupies the top or bottom part of a block.
+
 	Top bool
 }
 
-// FlammabilityInfo ...
 func (t WoodTrapdoor) FlammabilityInfo() FlammabilityInfo {
 	if !t.Wood.Flammable() {
 		return newFlammabilityInfo(0, 0, false)
@@ -36,13 +32,10 @@ func (t WoodTrapdoor) FlammabilityInfo() FlammabilityInfo {
 	return newFlammabilityInfo(0, 0, true)
 }
 
-// Model ...
 func (t WoodTrapdoor) Model() world.BlockModel {
 	return model.Trapdoor{Facing: t.Facing, Top: t.Top, Open: t.Open}
 }
 
-// UseOnBlock handles the directional placing of trapdoors and makes sure they are properly placed upside down
-// when needed.
 func (t WoodTrapdoor) UseOnBlock(pos cube.Pos, face cube.Face, clickPos mgl64.Vec3, tx *world.Tx, user item.User, ctx *item.UseContext) bool {
 	pos, face, used := firstReplaceable(tx, pos, face, t)
 	if !used {
@@ -55,7 +48,6 @@ func (t WoodTrapdoor) UseOnBlock(pos cube.Pos, face cube.Face, clickPos mgl64.Ve
 	return placed(ctx)
 }
 
-// Activate ...
 func (t WoodTrapdoor) Activate(pos cube.Pos, _ cube.Face, tx *world.Tx, _ item.User, _ *item.UseContext) bool {
 	t.Open = !t.Open
 	tx.SetBlock(pos, t, nil)
@@ -67,12 +59,10 @@ func (t WoodTrapdoor) Activate(pos cube.Pos, _ cube.Face, tx *world.Tx, _ item.U
 	return true
 }
 
-// BreakInfo ...
 func (t WoodTrapdoor) BreakInfo() BreakInfo {
 	return newBreakInfo(3, alwaysHarvestable, axeEffective, oneOf(t))
 }
 
-// FuelInfo ...
 func (t WoodTrapdoor) FuelInfo() item.FuelInfo {
 	if !t.Wood.Flammable() {
 		return item.FuelInfo{}
@@ -80,12 +70,10 @@ func (t WoodTrapdoor) FuelInfo() item.FuelInfo {
 	return newFuelInfo(time.Second * 15)
 }
 
-// SideClosed ...
 func (t WoodTrapdoor) SideClosed(cube.Pos, cube.Pos, *world.Tx) bool {
 	return false
 }
 
-// EncodeItem ...
 func (t WoodTrapdoor) EncodeItem() (name string, meta int16) {
 	if t.Wood == OakWood() {
 		return "minecraft:trapdoor", 0
@@ -93,7 +81,6 @@ func (t WoodTrapdoor) EncodeItem() (name string, meta int16) {
 	return "minecraft:" + t.Wood.String() + "_trapdoor", 0
 }
 
-// EncodeBlock ...
 func (t WoodTrapdoor) EncodeBlock() (name string, properties map[string]any) {
 	if t.Wood == OakWood() {
 		return "minecraft:trapdoor", map[string]any{"direction": int32(math.Abs(float64(t.Facing) - 3)), "open_bit": t.Open, "upside_down_bit": t.Top}
@@ -101,7 +88,6 @@ func (t WoodTrapdoor) EncodeBlock() (name string, properties map[string]any) {
 	return "minecraft:" + t.Wood.String() + "_trapdoor", map[string]any{"direction": int32(math.Abs(float64(t.Facing) - 3)), "open_bit": t.Open, "upside_down_bit": t.Top}
 }
 
-// allTrapdoors returns a list of all trapdoor types
 func allTrapdoors() (trapdoors []world.Block) {
 	for _, w := range WoodTypes() {
 		for i := cube.Direction(0); i <= 3; i++ {

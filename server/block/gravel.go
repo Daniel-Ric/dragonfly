@@ -8,14 +8,12 @@ import (
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-// Gravel is a block affected by gravity. It has a 10% chance of dropping flint instead of itself on break.
 type Gravel struct {
 	gravityAffected
 	solid
 	snare
 }
 
-// SoilFor ...
 func (g Gravel) SoilFor(block world.Block) bool {
 	switch block.(type) {
 	case BambooSapling, Bamboo:
@@ -24,12 +22,10 @@ func (g Gravel) SoilFor(block world.Block) bool {
 	return false
 }
 
-// NeighbourUpdateTick ...
 func (g Gravel) NeighbourUpdateTick(pos, _ cube.Pos, tx *world.Tx) {
 	g.fall(g, pos, tx)
 }
 
-// BreakInfo ...
 func (g Gravel) BreakInfo() BreakInfo {
 	return newBreakInfo(0.6, alwaysHarvestable, shovelEffective, func(t item.Tool, enchantments []item.Enchantment) []item.Stack {
 		if hasSilkTouch(enchantments) {
@@ -44,12 +40,10 @@ func (g Gravel) BreakInfo() BreakInfo {
 	})
 }
 
-// EncodeItem ...
 func (Gravel) EncodeItem() (name string, meta int16) {
 	return "minecraft:gravel", 0
 }
 
-// EncodeBlock ...
 func (Gravel) EncodeBlock() (string, map[string]any) {
 	return "minecraft:gravel", nil
 }

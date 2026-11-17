@@ -11,10 +11,8 @@ import (
 	"github.com/sandertv/gophertunnel/minecraft/protocol/packet"
 )
 
-// InventoryTransactionHandler handles the InventoryTransaction packet.
 type InventoryTransactionHandler struct{}
 
-// Handle ...
 func (h *InventoryTransactionHandler) Handle(p packet.Packet, s *Session, tx *world.Tx, c Controllable) (err error) {
 	pk := p.(*packet.InventoryTransaction)
 
@@ -23,8 +21,7 @@ func (h *InventoryTransactionHandler) Handle(p packet.Packet, s *Session, tx *wo
 	}
 
 	defer func() {
-		// The client has requested the server to resend the specified slots even if they haven't changed server-side.
-		// Handling these requests is necessary to ensure the client's inventory remains in sync with the server.
+
 		for _, slot := range pk.LegacySetItemSlots {
 			if len(slot.Slots) > 2 {
 				err = fmt.Errorf("too many slots in slot sync request")
@@ -46,14 +43,13 @@ func (h *InventoryTransactionHandler) Handle(p packet.Packet, s *Session, tx *wo
 	switch data := pk.TransactionData.(type) {
 	case *protocol.NormalTransactionData:
 		h.resendInventories(s)
-		// Always resend inventories with normal transactions. Most of the time we do not use these
-		// transactions, so we're best off making sure the client and server stay in sync.
+
 		if err := h.handleNormalTransaction(pk, s, c); err != nil {
 			s.conf.Log.Debug("process packet: InventoryTransaction: verify Normal transaction actions: " + err.Error())
 		}
 		return
 	case *protocol.MismatchTransactionData:
-		// Just resend the inventory and don't do anything.
+
 		h.resendInventories(s)
 		return
 	case *protocol.UseItemOnEntityTransactionData:
@@ -89,7 +85,6 @@ func (h *InventoryTransactionHandler) Handle(p packet.Packet, s *Session, tx *wo
 	return fmt.Errorf("unhandled inventory transaction type %T", pk.TransactionData)
 }
 
-// resendInventories resends all inventories of the player.
 func (h *InventoryTransactionHandler) resendInventories(s *Session) {
 	s.sendInv(s.inv, protocol.WindowIDInventory)
 	s.sendInv(s.ui, protocol.WindowIDUI)
@@ -97,7 +92,6 @@ func (h *InventoryTransactionHandler) resendInventories(s *Session) {
 	s.sendInv(s.armour.Inventory(), protocol.WindowIDArmour)
 }
 
-// handleNormalTransaction ...
 func (h *InventoryTransactionHandler) handleNormalTransaction(pk *packet.InventoryTransaction, s *Session, c Controllable) error {
 	if len(pk.Actions) != 2 {
 		return fmt.Errorf("expected two actions for dropping an item, got %d", len(pk.Actions))
@@ -137,9 +131,6 @@ func (h *InventoryTransactionHandler) handleNormalTransaction(pk *packet.Invento
 		return fmt.Errorf("different item thrown than held in slot: %#v was thrown but held %#v", expected, actual)
 	}
 
-	// Explicitly don't re-use the thrown variable. This item was supplied by the user, and if some
-	// logic in the Comparable() method was flawed, users would be able to cheat with item properties.
-	// Only grow or shrink the held item to prevent any such issues.
 	res := actual.Grow(count - actual.Count())
 	if err := call(event.C(inventory.Holder(c)), int(*s.heldSlot), res, s.inv.Handler().HandleDrop); err != nil {
 		return err
@@ -150,7 +141,6 @@ func (h *InventoryTransactionHandler) handleNormalTransaction(pk *packet.Invento
 	return nil
 }
 
-// handleUseItemOnEntityTransaction ...
 func (h *InventoryTransactionHandler) handleUseItemOnEntityTransaction(data *protocol.UseItemOnEntityTransactionData, s *Session, tx *world.Tx, c Controllable) error {
 	s.swingingArm.Store(true)
 	defer s.swingingArm.Store(false)
@@ -161,8 +151,7 @@ func (h *InventoryTransactionHandler) handleUseItemOnEntityTransaction(data *pro
 
 	handle, ok := s.entityFromRuntimeID(data.TargetEntityRuntimeID)
 	if !ok {
-		// In some cases, for example when a falling block entity solidifies, latency may allow attacking an entity that
-		// no longer exists server side. This is expected, so we shouldn't kick the player.
+
 		s.conf.Log.Debug("invalid entity interaction: no entity with runtime ID", "ID", data.TargetEntityRuntimeID)
 		return nil
 	}
@@ -188,19 +177,14 @@ func (h *InventoryTransactionHandler) handleUseItemOnEntityTransaction(data *pro
 	return nil
 }
 
-// handleUseItemTransaction ...
 func (h *InventoryTransactionHandler) handleUseItemTransaction(data *protocol.UseItemTransactionData, s *Session, c Controllable) error {
 	pos := cube.Pos{int(data.BlockPosition[0]), int(data.BlockPosition[1]), int(data.BlockPosition[2])}
 	if data.ClientPrediction == protocol.ClientPredictionSuccess || data.ActionType == protocol.UseItemActionBreakBlock {
-		// Suppress echoing the swing animation only when the client has already predicted it locally.
+
 		s.swingingArm.Store(true)
 		defer s.swingingArm.Store(false)
 	}
 
-	// We reset the inventory so that we can send the held item update without the client already
-	// having done that client-side.
-	// Because of the new inventory system, the client will expect a transaction confirmation, but instead of doing that
-	// it's much easier to just resend the inventory.
 	h.resendInventories(s)
 
 	switch data.ActionType {
@@ -216,7 +200,6 @@ func (h *InventoryTransactionHandler) handleUseItemTransaction(data *protocol.Us
 	return nil
 }
 
-// handleReleaseItemTransaction ...
 func (h *InventoryTransactionHandler) handleReleaseItemTransaction(c Controllable) error {
 	c.ReleaseItem()
 	return nil

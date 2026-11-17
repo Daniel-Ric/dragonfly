@@ -9,17 +9,15 @@ import (
 )
 
 const (
-	// smithingInputSlot is the slot index of the input item in the smithing table.
 	smithingInputSlot = 0x33
-	// smithingMaterialSlot is the slot index of the material in the smithing table.
+
 	smithingMaterialSlot = 0x34
-	// smithingTemplateSlot is the slot index of the template item in the smithing table.
+
 	smithingTemplateSlot = 0x35
 )
 
-// handleSmithing handles a CraftRecipe stack request action made using a smithing table.
 func (h *ItemStackRequestHandler) handleSmithing(a *protocol.CraftRecipeStackRequestAction, s *Session, tx *world.Tx) error {
-	// First, check the recipe and ensure it is valid for the smithing table.
+
 	craft, ok := s.recipes[a.RecipeNetworkID]
 	if !ok {
 		return fmt.Errorf("recipe with network id %v does not exist", a.RecipeNetworkID)
@@ -33,7 +31,6 @@ func (h *ItemStackRequestHandler) handleSmithing(a *protocol.CraftRecipeStackReq
 		return fmt.Errorf("recipe with network id %v is not a smithing recipe", a.RecipeNetworkID)
 	}
 
-	// Check if the input item and material item match what the recipe requires.
 	expectedInputs := craft.Input()
 	input, _ := h.itemInSlot(protocol.StackRequestSlotInfo{
 		Container: protocol.FullContainerName{ContainerID: protocol.ContainerSmithingTableInput},
@@ -57,7 +54,6 @@ func (h *ItemStackRequestHandler) handleSmithing(a *protocol.CraftRecipeStackReq
 		return fmt.Errorf("template item is not the same as expected template")
 	}
 
-	// Create the output using the input stack as reference and the recipe's output item type.
 	h.setItemInSlot(protocol.StackRequestSlotInfo{
 		Container: protocol.FullContainerName{ContainerID: protocol.ContainerSmithingTableInput},
 		Slot:      smithingInputSlot,
@@ -71,8 +67,6 @@ func (h *ItemStackRequestHandler) handleSmithing(a *protocol.CraftRecipeStackReq
 		Slot:      smithingTemplateSlot,
 	}, template.Grow(-1), s, tx)
 
-	// Only one input item is consumed above, so only one may be produced: input.WithItem keeps the count of the whole
-	// input stack.
 	result := input.Grow(1 - input.Count())
 	if _, ok = craft.(recipe.SmithingTrim); ok {
 		var trim item.ArmourTrim

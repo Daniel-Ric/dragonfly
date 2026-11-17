@@ -24,33 +24,27 @@ const (
 	shulkerStateClosing
 )
 
-// shulkerLidTicks is the number of scheduled ticks between fully closed and fully open.
 const shulkerLidTicks int32 = 10
 
-// ShulkerBox is a dye-able block that stores items. Unlike other blocks, it keeps its contents when broken.
 type ShulkerBox struct {
 	transparent
 	sourceWaterDisplacer
 
-	// Colour is the colour of the shulker box. A zero OptionalColour represents
-	// the undyed variant (minecraft:undyed_shulker_box).
 	Colour item.OptionalColour
-	// Facing is the direction that the shulker box is facing.
+
 	Facing cube.Face
-	// CustomName is the custom name of the shulker box. This name is displayed when the shulker box is opened, and may
-	// include colour codes.
+
 	CustomName string
 
 	inventory *inventory.Inventory
 	viewerMu  *sync.RWMutex
 	viewers   map[ContainerViewer]struct{}
-	// progress is the lid opening progress in [0, 10].
+
 	progress *atomic.Int32
-	// animationStatus is the current openness state of the shulker box (whether it's opened, closing, etc.).
+
 	animationStatus *atomic.Int32
 }
 
-// NewShulkerBox creates a new initialised shulker box. The inventory is properly initialised.
 func NewShulkerBox() ShulkerBox {
 	s := ShulkerBox{
 		viewerMu:        new(sync.RWMutex),
@@ -73,7 +67,6 @@ func NewShulkerBox() ShulkerBox {
 
 func (ShulkerBox) ContainerSize() int { return 27 }
 
-// canStoreInShulkerBox rejects nested shulker boxes.
 func canStoreInShulkerBox(s item.Stack, _ int) bool {
 	if s.Empty() {
 		return true
@@ -138,8 +131,6 @@ func (s ShulkerBox) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *w
 	return placed(ctx)
 }
 
-// initialised lazily populates runtime fields on values created via struct
-// literal (e.g. those returned from allShulkerBoxes).
 func (s ShulkerBox) initialised() ShulkerBox {
 	if s.inventory != nil {
 		return s
@@ -149,7 +140,6 @@ func (s ShulkerBox) initialised() ShulkerBox {
 	return n
 }
 
-// open opens the shulker box, displaying the animation and playing a sound.
 func (s ShulkerBox) open(tx *world.Tx, pos cube.Pos) {
 	s.animationStatus.Store(shulkerStateOpening)
 	for _, v := range tx.Viewers(pos.Vec3()) {
@@ -159,7 +149,6 @@ func (s ShulkerBox) open(tx *world.Tx, pos cube.Pos) {
 	tx.ScheduleBlockUpdate(pos, s, 0)
 }
 
-// close closes the shulker box, displaying the animation and playing a sound.
 func (s ShulkerBox) close(tx *world.Tx, pos cube.Pos) {
 	s.animationStatus.Store(shulkerStateClosing)
 	for _, v := range tx.Viewers(pos.Vec3()) {
@@ -193,7 +182,6 @@ func (s ShulkerBox) ScheduledTick(pos cube.Pos, tx *world.Tx, _ *rand.Rand) {
 	}
 }
 
-// pushEntities pushes all entities touching the shulker box lid during opening.
 func (s ShulkerBox) pushEntities(pos cube.Pos, tx *world.Tx) {
 	shulkerBBoxes := s.Model().BBox(pos, tx)
 	if len(shulkerBBoxes) == 0 {
@@ -205,7 +193,6 @@ func (s ShulkerBox) pushEntities(pos cube.Pos, tx *world.Tx) {
 	}
 }
 
-// push pushes entities when the shulker box lid is opening.
 func (s ShulkerBox) push(pos cube.Pos, tx *world.Tx, e world.Entity) {
 	if s.animationStatus.Load() != shulkerStateOpening {
 		return
@@ -226,8 +213,6 @@ func (s ShulkerBox) push(pos cube.Pos, tx *world.Tx, e world.Entity) {
 		return
 	}
 
-	// Move the entity out along the lid's facing axis by the penetration depth
-	// between the shulker lid box and the entity box.
 	delta := shulkerPushDelta(s.Facing, shulkerBBox, entityBBox)
 	if delta != (mgl64.Vec3{}) {
 		mover.Displace(delta)
@@ -293,7 +278,6 @@ func (s ShulkerBox) EncodeNBT() map[string]any {
 	return m
 }
 
-// allShulkerBoxes returns one shulker box per item.OptionalColour, including the undyed variant.
 func allShulkerBoxes() (boxes []world.Block) {
 	for _, c := range item.OptionalColours() {
 		boxes = append(boxes, ShulkerBox{Colour: c})

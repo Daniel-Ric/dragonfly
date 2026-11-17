@@ -11,8 +11,6 @@ import (
 	"strings"
 )
 
-// buildManifest creates a JSON manifest file for the client to be able to read the resource pack. It creates
-// basic information and writes it to the pack.
 func buildManifest(dir string, headerUUID, moduleUUID uuid.UUID) {
 	m, err := json.Marshal(resource.Manifest{
 		FormatVersion: 2,
@@ -40,7 +38,6 @@ func buildManifest(dir string, headerUUID, moduleUUID uuid.UUID) {
 	}
 }
 
-// parseVersion parses the version passed in the format of a.b.c as a [3]int.
 func parseVersion(ver string) [3]int {
 	frag := strings.Split(ver, ".")
 	if len(frag) != 3 {

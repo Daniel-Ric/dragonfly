@@ -11,23 +11,18 @@ import (
 	"time"
 )
 
-// Smoker is a type of furnace that cooks food items, similar to a furnace, but twice as fast. It also serves as a
-// butcher's job site block.
-// The empty value of Smoker is not valid. It must be created using block.NewSmoker(cube.Face).
 type Smoker struct {
 	solid
 	bassDrum
 	*smelter
 
-	// Facing is the direction the smoker is facing.
 	Facing cube.Direction
-	// Lit is true if the smoker is lit.
+
 	Lit bool
 }
 
 func (Smoker) ContainerSize() int { return 3 }
 
-// NewSmoker creates a new initialised smoker. The smelter is properly initialised.
 func NewSmoker(face cube.Direction) Smoker {
 	return Smoker{
 		Facing:  face,
@@ -35,9 +30,8 @@ func NewSmoker(face cube.Direction) Smoker {
 	}
 }
 
-// Tick is called to check if the smoker should update and start or stop smelting.
 func (s Smoker) Tick(_ int64, pos cube.Pos, tx *world.Tx) {
-	if s.Lit && rand.Float64() <= 0.016 { // Every three or so seconds.
+	if s.Lit && rand.Float64() <= 0.016 {
 		tx.PlaySound(pos.Vec3Centre(), sound.SmokerCrackle{})
 	}
 	if lit := s.tickSmelting(time.Second*5, time.Millisecond*200, s.Lit, func(i item.SmeltInfo) bool {
@@ -48,7 +42,6 @@ func (s Smoker) Tick(_ int64, pos cube.Pos, tx *world.Tx) {
 	}
 }
 
-// LightEmissionLevel ...
 func (s Smoker) LightEmissionLevel() uint8 {
 	if s.Lit {
 		return 13
@@ -56,12 +49,10 @@ func (s Smoker) LightEmissionLevel() uint8 {
 	return 0
 }
 
-// EncodeItem ...
 func (s Smoker) EncodeItem() (name string, meta int16) {
 	return "minecraft:smoker", 0
 }
 
-// EncodeBlock ...
 func (s Smoker) EncodeBlock() (name string, properties map[string]interface{}) {
 	if s.Lit {
 		return "minecraft:lit_smoker", map[string]interface{}{"minecraft:cardinal_direction": s.Facing.String()}
@@ -69,7 +60,6 @@ func (s Smoker) EncodeBlock() (name string, properties map[string]interface{}) {
 	return "minecraft:smoker", map[string]interface{}{"minecraft:cardinal_direction": s.Facing.String()}
 }
 
-// UseOnBlock ...
 func (s Smoker) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *world.Tx, user item.User, ctx *item.UseContext) bool {
 	pos, _, used := firstReplaceable(tx, pos, face, s)
 	if !used {
@@ -80,7 +70,6 @@ func (s Smoker) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *world
 	return placed(ctx)
 }
 
-// BreakInfo ...
 func (s Smoker) BreakInfo() BreakInfo {
 	xp := 0
 	if s.smelter != nil {
@@ -93,7 +82,6 @@ func (s Smoker) BreakInfo() BreakInfo {
 	})
 }
 
-// Activate ...
 func (s Smoker) Activate(pos cube.Pos, _ cube.Face, tx *world.Tx, u item.User, _ *item.UseContext) bool {
 	if opener, ok := u.(ContainerOpener); ok {
 		opener.OpenBlockContainer(pos, tx)
@@ -102,10 +90,9 @@ func (s Smoker) Activate(pos cube.Pos, _ cube.Face, tx *world.Tx, u item.User, _
 	return false
 }
 
-// EncodeNBT ...
 func (s Smoker) EncodeNBT() map[string]interface{} {
 	if s.smelter == nil {
-		//noinspection GoAssignmentToReceiver
+
 		s = NewSmoker(s.Facing)
 	}
 	remaining, maximum, cook := s.Durations()
@@ -119,7 +106,6 @@ func (s Smoker) EncodeNBT() map[string]interface{} {
 	}
 }
 
-// DecodeNBT ...
 func (s Smoker) DecodeNBT(data map[string]interface{}) interface{} {
 	remaining := nbtconv.TickDuration[int16](data, "BurnTime")
 	maximum := nbtconv.TickDuration[int16](data, "BurnDuration")
@@ -128,7 +114,6 @@ func (s Smoker) DecodeNBT(data map[string]interface{}) interface{} {
 	xp := int(nbtconv.Int16(data, "StoredXPInt"))
 	lit := s.Lit
 
-	//noinspection GoAssignmentToReceiver
 	s = NewSmoker(s.Facing)
 	s.Lit = lit
 	s.setExperience(xp)
@@ -137,7 +122,6 @@ func (s Smoker) DecodeNBT(data map[string]interface{}) interface{} {
 	return s
 }
 
-// allSmokers ...
 func allSmokers() (smokers []world.Block) {
 	for _, face := range cube.Directions() {
 		smokers = append(smokers, Smoker{Facing: face})

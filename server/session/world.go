@@ -26,22 +26,14 @@ import (
 	"github.com/sandertv/gophertunnel/minecraft/protocol/packet"
 )
 
-// NetworkEncodeableEntity is a world.EntityType where the save ID and network
-// ID are not the same.
 type NetworkEncodeableEntity interface {
-	// NetworkEncodeEntity returns the network type ID of the entity. This is
-	// NOT the save ID.
 	NetworkEncodeEntity() string
 }
 
-// OffsetEntity is a world.EntityType that has an additional offset when sent
-// over network. This is mostly the case for older entities such as players and
-// TNT.
 type OffsetEntity interface {
 	NetworkOffset() float64
 }
 
-// entityHidden checks if a world.Entity is being explicitly hidden from the Session.
 func (s *Session) entityHidden(e world.Entity) bool {
 	s.entityMutex.RLock()
 	_, ok := s.hiddenEntities[e.H().UUID()]
@@ -49,7 +41,6 @@ func (s *Session) entityHidden(e world.Entity) bool {
 	return ok
 }
 
-// ViewEntity ...
 func (s *Session) ViewEntity(e world.Entity) {
 	if e.H() == s.ent {
 		s.ViewEntityState(e)
@@ -160,7 +151,6 @@ func (s *Session) ViewEntity(e world.Entity) {
 	})
 }
 
-// ViewEntityGameMode ...
 func (s *Session) ViewEntityGameMode(e world.Entity) {
 	if s.entityHidden(e) {
 		return
@@ -175,7 +165,6 @@ func (s *Session) ViewEntityGameMode(e world.Entity) {
 	})
 }
 
-// HideEntity ...
 func (s *Session) HideEntity(e world.Entity) {
 	if s.entityRuntimeID(e) == selfEntityRuntimeID {
 		return
@@ -189,13 +178,12 @@ func (s *Session) HideEntity(e world.Entity) {
 	}
 	s.entityMutex.Unlock()
 	if !ok {
-		// The entity was already removed some other way. We don't need to send a packet.
+
 		return
 	}
 	s.writePacket(&packet.RemoveActor{EntityUniqueID: int64(id)})
 }
 
-// ViewEntityMovement ...
 func (s *Session) ViewEntityMovement(e world.Entity, pos mgl64.Vec3, rot cube.Rotation, onGround bool) {
 	id := s.entityRuntimeID(e)
 	if (id == selfEntityRuntimeID && s.moving) || s.entityHidden(e) {
@@ -204,7 +192,6 @@ func (s *Session) ViewEntityMovement(e world.Entity, pos mgl64.Vec3, rot cube.Ro
 	s.viewEntityAbsoluteMovement(id, e, pos, rot, onGround, false)
 }
 
-// ViewEntityDisplacement ...
 func (s *Session) ViewEntityDisplacement(e world.Entity, pos mgl64.Vec3, rot cube.Rotation, onGround bool) {
 	if s.entityHidden(e) {
 		return
@@ -229,7 +216,6 @@ func (s *Session) viewEntityAbsoluteMovement(id uint64, e world.Entity, pos mgl6
 	})
 }
 
-// ViewEntityVelocity ...
 func (s *Session) ViewEntityVelocity(e world.Entity, velocity mgl64.Vec3) {
 	if s.entityHidden(e) {
 		return
@@ -240,7 +226,6 @@ func (s *Session) ViewEntityVelocity(e world.Entity, velocity mgl64.Vec3) {
 	})
 }
 
-// entityOffset returns the offset that entities have client-side.
 func entityOffset(e world.Entity) mgl64.Vec3 {
 	if offset, ok := e.H().Type().(OffsetEntity); ok {
 		return mgl64.Vec3{0, offset.NetworkOffset()}
@@ -248,17 +233,14 @@ func entityOffset(e world.Entity) mgl64.Vec3 {
 	return mgl64.Vec3{}
 }
 
-// ViewTime ...
 func (s *Session) ViewTime(time int) {
 	s.writePacket(&packet.SetTime{Time: int32(time)})
 }
 
-// ViewTimeCycle ...
 func (s *Session) ViewTimeCycle(doDayLightCycle bool) {
 	s.sendGameRules([]protocol.GameRule{{Name: "dodaylightcycle", Value: doDayLightCycle}})
 }
 
-// ViewEntityTeleport ...
 func (s *Session) ViewEntityTeleport(e world.Entity, position mgl64.Vec3) {
 	id := s.entityRuntimeID(e)
 	if s.entityHidden(e) {
@@ -293,11 +275,10 @@ func (s *Session) ViewEntityTeleport(e world.Entity, position mgl64.Vec3) {
 	})
 }
 
-// ViewEntityItems ...
 func (s *Session) ViewEntityItems(e world.Entity) {
 	runtimeID := s.entityRuntimeID(e)
 	if runtimeID == selfEntityRuntimeID || s.entityHidden(e) {
-		// Don't view the items of the entity if the entity is the Controllable entity of the session.
+
 		return
 	}
 	c, ok := e.(item.Carrier)
@@ -307,12 +288,11 @@ func (s *Session) ViewEntityItems(e world.Entity) {
 
 	mainHand, offHand := c.HeldItems()
 
-	// Show the main hand item.
 	s.writePacket(&packet.MobEquipment{
 		EntityRuntimeID: runtimeID,
 		NewItem:         instanceFromItem(s.br, mainHand),
 	})
-	// Show the off-hand item.
+
 	s.writePacket(&packet.MobEquipment{
 		EntityRuntimeID: runtimeID,
 		NewItem:         instanceFromItem(s.br, offHand),
@@ -320,11 +300,10 @@ func (s *Session) ViewEntityItems(e world.Entity) {
 	})
 }
 
-// ViewEntityArmour ...
 func (s *Session) ViewEntityArmour(e world.Entity) {
 	runtimeID := s.entityRuntimeID(e)
 	if runtimeID == selfEntityRuntimeID || s.entityHidden(e) {
-		// Don't view the items of the entity if the entity is the Controllable entity of the session.
+
 		return
 	}
 	armoured, ok := e.(interface {
@@ -339,7 +318,6 @@ func (s *Session) ViewEntityArmour(e world.Entity) {
 		return
 	}
 
-	// Show the entity's armour
 	s.writePacket(&packet.MobArmourEquipment{
 		EntityRuntimeID: runtimeID,
 		Helmet:          instanceFromItem(s.br, inv.Helmet()),
@@ -349,7 +327,6 @@ func (s *Session) ViewEntityArmour(e world.Entity) {
 	})
 }
 
-// ViewItemCooldown ...
 func (s *Session) ViewItemCooldown(item world.Item, duration time.Duration) {
 	name, _ := item.EncodeItem()
 	s.writePacket(&packet.ClientStartItemCooldown{
@@ -358,7 +335,6 @@ func (s *Session) ViewItemCooldown(item world.Item, duration time.Duration) {
 	})
 }
 
-// ViewSleepingPlayers ...
 func (s *Session) ViewSleepingPlayers(sleeping, total int) {
 	buf := bytes.NewBuffer(nil)
 	_ = nbt.NewEncoderWithEncoding(buf, nbt.NetworkLittleEndian).Encode(map[string]any{
@@ -375,7 +351,6 @@ func (s *Session) ViewSleepingPlayers(sleeping, total int) {
 	})
 }
 
-// ViewParticle ...
 func (s *Session) ViewParticle(pos mgl64.Vec3, p world.Particle) {
 	switch pa := p.(type) {
 	case particle.DragonEggTeleport:
@@ -513,7 +488,6 @@ func (s *Session) ViewParticle(pos mgl64.Vec3, p world.Particle) {
 	}
 }
 
-// tierToSoundEvent converts an item.ArmourTier to a sound event associated with equipping it.
 func tierToSoundEvent(tier item.ArmourTier) string {
 	switch tier.(type) {
 	case item.ArmourTierLeather:
@@ -534,7 +508,6 @@ func tierToSoundEvent(tier item.ArmourTier) string {
 	return packet.SoundEventEquipGeneric
 }
 
-// playSound plays a world.Sound at a position, disabling relative volume if set to true.
 func (s *Session) playSound(pos mgl64.Vec3, t world.Sound, disableRelative bool) {
 	pk := &packet.LevelSoundEvent{
 		Position:              vec64To32(pos),
@@ -924,8 +897,6 @@ func (s *Session) playSound(pos mgl64.Vec3, t world.Sound, disableRelative bool)
 	s.writePacket(pk)
 }
 
-// PlaySound plays a world.Sound to the client. The volume is not dependent on the distance to the source if it is a
-// sound of the LevelSoundEvent packet.
 func (s *Session) PlaySound(t world.Sound, pos mgl64.Vec3) {
 	if s == Nop {
 		return
@@ -933,12 +904,10 @@ func (s *Session) PlaySound(t world.Sound, pos mgl64.Vec3) {
 	s.playSound(pos, t, true)
 }
 
-// ViewSound ...
 func (s *Session) ViewSound(pos mgl64.Vec3, soundType world.Sound) {
 	s.playSound(pos, soundType, false)
 }
 
-// OpenSign ...
 func (s *Session) OpenSign(pos cube.Pos, frontSide bool) {
 	blockPos := protocol.BlockPos{int32(pos[0]), int32(pos[1]), int32(pos[2])}
 	s.writePacket(&packet.OpenSign{
@@ -947,7 +916,6 @@ func (s *Session) OpenSign(pos cube.Pos, frontSide bool) {
 	})
 }
 
-// ViewFurnaceUpdate updates a furnace for the associated session based on previous times.
 func (s *Session) ViewFurnaceUpdate(prevCookTime, cookTime, prevRemainingFuelTime, remainingFuelTime, prevMaxFuelTime, maxFuelTime time.Duration) {
 	if prevCookTime != cookTime {
 		s.writePacket(&packet.ContainerSetData{
@@ -974,7 +942,6 @@ func (s *Session) ViewFurnaceUpdate(prevCookTime, cookTime, prevRemainingFuelTim
 	}
 }
 
-// ViewBrewingUpdate updates a brewing stand for the associated session based on previous times.
 func (s *Session) ViewBrewingUpdate(prevBrewTime, brewTime time.Duration, prevFuelAmount, fuelAmount, prevFuelTotal, fuelTotal int32) {
 	if prevBrewTime != brewTime {
 		s.writePacket(&packet.ContainerSetData{
@@ -1001,7 +968,6 @@ func (s *Session) ViewBrewingUpdate(prevBrewTime, brewTime time.Duration, prevFu
 	}
 }
 
-// ViewBlockUpdate ...
 func (s *Session) ViewBlockUpdate(pos cube.Pos, b world.Block, layer int) {
 	blockPos := protocol.BlockPos{int32(pos[0]), int32(pos[1]), int32(pos[2])}
 	s.writePacket(&packet.UpdateBlock{
@@ -1021,7 +987,6 @@ func (s *Session) ViewBlockUpdate(pos cube.Pos, b world.Block, layer int) {
 	}
 }
 
-// ViewEntityAction ...
 func (s *Session) ViewEntityAction(e world.Entity, a world.EntityAction) {
 	switch act := a.(type) {
 	case entity.SwingArmAction:
@@ -1088,19 +1053,18 @@ func (s *Session) ViewEntityAction(e world.Entity, a world.EntityAction) {
 			held, _ := user.HeldItems()
 			it := held.Item()
 			if held.Empty() {
-				// This can happen sometimes if the user switches between items very quickly, so just ignore the action.
+
 				return
 			}
 			if _, ok := it.(item.Consumable); !ok {
-				// Not consumable, refer to the comment above.
+
 				return
 			}
 			rid, meta, _ := world.ItemRuntimeID(it)
 			s.writePacket(&packet.ActorEvent{
 				EntityRuntimeID: s.entityRuntimeID(e),
 				EventType:       packet.ActorEventFeed,
-				// It's a little weird how the runtime ID is still shifted 16 bits to the left here, given the
-				// runtime ID already includes the meta, but it seems to work.
+
 				EventData: (rid << 16) | int32(meta),
 			})
 		}
@@ -1112,7 +1076,6 @@ func (s *Session) ViewEntityAction(e world.Entity, a world.EntityAction) {
 	}
 }
 
-// ViewEntityState ...
 func (s *Session) ViewEntityState(e world.Entity) {
 	s.writePacket(&packet.SetActorData{
 		EntityRuntimeID: s.entityRuntimeID(e),
@@ -1120,8 +1083,6 @@ func (s *Session) ViewEntityState(e world.Entity) {
 	})
 }
 
-// entityMetadata returns the metadata of an entity as viewed by the session, including any overrides
-// applied through its ViewLayer.
 func (s *Session) entityMetadata(e world.Entity) protocol.EntityMetadata {
 	metadata := s.parseEntityMetadata(e)
 	if s.viewLayer == nil {
@@ -1152,7 +1113,6 @@ func (s *Session) entityMetadata(e world.Entity) protocol.EntityMetadata {
 	return metadata
 }
 
-// ViewEntityAnimation ...
 func (s *Session) ViewEntityAnimation(e world.Entity, a world.EntityAnimation) {
 	s.writePacket(&packet.AnimateEntity{
 		Animation:     a.Name(),
@@ -1165,12 +1125,10 @@ func (s *Session) ViewEntityAnimation(e world.Entity, a world.EntityAnimation) {
 	})
 }
 
-// CloseContainer ...
 func (s *Session) CloseContainer(tx *world.Tx) {
 	s.closeCurrentContainer(tx, false)
 }
 
-// OpenBlockContainer ...
 func (s *Session) OpenBlockContainer(pos cube.Pos, tx *world.Tx) {
 	if s.containerOpened.Load() && *s.openedPos.Load() == pos {
 		return
@@ -1182,9 +1140,9 @@ func (s *Session) OpenBlockContainer(pos cube.Pos, tx *world.Tx) {
 		s.openNormalContainer(container, pos, tx)
 		return
 	}
-	// We hit a special kind of window like beacons, which are not actually opened server-side.
+
 	nextID := s.nextWindowID()
-	// The client does not send a ContainerClose packet for lecterns.
+
 	_, lectern := b.(block.Lectern)
 	if !lectern {
 		s.containerOpened.Store(true)
@@ -1229,9 +1187,8 @@ func (s *Session) OpenBlockContainer(pos cube.Pos, tx *world.Tx) {
 	})
 }
 
-// openNormalContainer opens a normal container that can hold items in it server-side.
 func (s *Session) openNormalContainer(b block.Container, pos cube.Pos, tx *world.Tx) {
-	b.AddViewer(s, tx, pos) // Paired chests might update the block here.
+	b.AddViewer(s, tx, pos)
 	b = tx.Block(pos).(block.Container)
 
 	nextID := s.nextWindowID()
@@ -1264,13 +1221,12 @@ func (s *Session) openNormalContainer(b block.Container, pos cube.Pos, tx *world
 	s.sendInv(b.Inventory(tx, pos), uint32(nextID))
 }
 
-// ViewSlotChange ...
 func (s *Session) ViewSlotChange(slot int, newItem item.Stack) {
 	if !s.containerOpened.Load() {
 		return
 	}
 	if s.inTransaction.Load() {
-		// Don't send slot changes to the player itself.
+
 		return
 	}
 	s.writePacket(&packet.InventorySlot{
@@ -1280,7 +1236,6 @@ func (s *Session) ViewSlotChange(slot int, newItem item.Stack) {
 	})
 }
 
-// ViewBlockAction ...
 func (s *Session) ViewBlockAction(pos cube.Pos, a world.BlockAction) {
 	blockPos := protocol.BlockPos{int32(pos[0]), int32(pos[1]), int32(pos[2])}
 	switch t := a.(type) {
@@ -1297,7 +1252,7 @@ func (s *Session) ViewBlockAction(pos cube.Pos, a world.BlockAction) {
 		})
 	case block.StartCrackAction:
 		if t.BreakTime <= 0 {
-			// An instant break has no cracking to animate, and encoding the crack speed would divide by zero.
+
 			break
 		}
 		s.writePacket(&packet.LevelEvent{
@@ -1331,7 +1286,6 @@ func (s *Session) ViewBlockAction(pos cube.Pos, a world.BlockAction) {
 	}
 }
 
-// ViewEmote ...
 func (s *Session) ViewEmote(player world.Entity, emote uuid.UUID) {
 	flags := byte(packet.EmoteFlagServerSide)
 	if s.emoteChatMuted {
@@ -1344,7 +1298,6 @@ func (s *Session) ViewEmote(player world.Entity, emote uuid.UUID) {
 	})
 }
 
-// ViewSkin ...
 func (s *Session) ViewSkin(e world.Entity) {
 	if v, ok := e.(Controllable); ok {
 		s.writePacket(&packet.PlayerSkin{
@@ -1354,7 +1307,6 @@ func (s *Session) ViewSkin(e world.Entity) {
 	}
 }
 
-// ViewWorldSpawn ...
 func (s *Session) ViewWorldSpawn(pos cube.Pos) {
 	blockPos := protocol.BlockPos{int32(pos[0]), int32(pos[1]), int32(pos[2])}
 	s.writePacket(&packet.SetSpawnPosition{
@@ -1365,7 +1317,6 @@ func (s *Session) ViewWorldSpawn(pos cube.Pos) {
 	})
 }
 
-// ViewWeather ...
 func (s *Session) ViewWeather(raining, thunder bool) {
 	pk := &packet.LevelEvent{
 		EventType: packet.LevelEventStopRaining,
@@ -1384,7 +1335,6 @@ func (s *Session) ViewWeather(raining, thunder bool) {
 	s.writePacket(pk)
 }
 
-// ViewEntityWake ...
 func (s *Session) ViewEntityWake(e world.Entity) {
 	s.writePacket(&packet.Animate{
 		EntityRuntimeID: s.entityRuntimeID(e),
@@ -1392,7 +1342,6 @@ func (s *Session) ViewEntityWake(e world.Entity) {
 	})
 }
 
-// nextWindowID produces the next window ID for a new window. It is an int of 1-99.
 func (s *Session) nextWindowID() byte {
 	if s.openedWindowID.CompareAndSwap(99, 1) {
 		return 1
@@ -1400,8 +1349,6 @@ func (s *Session) nextWindowID() byte {
 	return byte(s.openedWindowID.Add(1))
 }
 
-// closeWindow closes the container window currently opened. If no window is open, closeWindow will do
-// nothing.
 func (s *Session) closeWindow(clientRequested bool) bool {
 	if !s.containerOpened.CompareAndSwap(true, false) {
 		return false
@@ -1421,8 +1368,6 @@ func (s *Session) closeWindow(clientRequested bool) bool {
 	return true
 }
 
-// entityRuntimeID returns the runtime ID of the entity passed.
-// noinspection GoCommentLeadingSpace
 func (s *Session) entityRuntimeID(e world.Entity) uint64 {
 	return s.handleRuntimeID(e.H())
 }
@@ -1438,8 +1383,6 @@ func (s *Session) handleRuntimeID(e *world.EntityHandle) uint64 {
 	return 0
 }
 
-// entityFromRuntimeID attempts to return an entity by its runtime ID. False is returned if no entity with the
-// ID could be found.
 func (s *Session) entityFromRuntimeID(id uint64) (*world.EntityHandle, bool) {
 	s.entityMutex.RLock()
 	e, ok := s.entities[id]
@@ -1447,27 +1390,22 @@ func (s *Session) entityFromRuntimeID(id uint64) (*world.EntityHandle, bool) {
 	return e, ok
 }
 
-// vec32To64 converts a mgl32.Vec3 to a mgl64.Vec3.
 func vec32To64(vec3 mgl32.Vec3) mgl64.Vec3 {
 	return mgl64.Vec3{float64(vec3[0]), float64(vec3[1]), float64(vec3[2])}
 }
 
-// vec64To32 converts a mgl64.Vec3 to a mgl32.Vec3.
 func vec64To32(vec3 mgl64.Vec3) mgl32.Vec3 {
 	return mgl32.Vec3{float32(vec3[0]), float32(vec3[1]), float32(vec3[2])}
 }
 
-// vec2To32 converts a mgl64.Vec2 to a mgl32.Vec2.
 func vec2To32(vec2 mgl64.Vec2) mgl32.Vec2 {
 	return mgl32.Vec2{float32(vec2[0]), float32(vec2[1])}
 }
 
-// blockPosFromProtocol ...
 func blockPosFromProtocol(pos protocol.BlockPos) cube.Pos {
 	return cube.Pos{int(pos.X()), int(pos.Y()), int(pos.Z())}
 }
 
-// boolByte returns 1 if the bool passed is true, or 0 if it is false.
 func boolByte(b bool) uint8 {
 	if b {
 		return 1
@@ -1475,7 +1413,6 @@ func boolByte(b bool) uint8 {
 	return 0
 }
 
-// abs ...
 func abs(a int) int {
 	if a < 0 {
 		return -a

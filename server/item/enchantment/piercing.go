@@ -5,7 +5,6 @@ import (
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-// Piercing is an enchantment that allows arrows to damage and pierce through multiple entities, including shields.
 var Piercing piercing
 
 type piercing struct{}

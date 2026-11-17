@@ -5,13 +5,10 @@ import (
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-// Candle is the model for candle blocks.
 type Candle struct {
-	// Count is the number of candles.
 	Count int
 }
 
-// BBox returns the bounding box of the candle based on count.
 func (c Candle) BBox(cube.Pos, world.BlockSource) []cube.BBox {
 	switch c.Count {
 	case 2:
@@ -25,7 +22,6 @@ func (c Candle) BBox(cube.Pos, world.BlockSource) []cube.BBox {
 	}
 }
 
-// FaceSolid always returns false for candles.
 func (Candle) FaceSolid(cube.Pos, cube.Face, world.BlockSource) bool {
 	return false
 }

@@ -1,86 +1,69 @@
 package block
 
-// LeavesType represents a type of leaves block, including wood leaves and azalea leaves.
 type LeavesType struct {
 	leavesType
 }
 
-// OakLeaves returns oak leaves.
 func OakLeaves() LeavesType {
 	return LeavesType{0}
 }
 
-// SpruceLeaves returns spruce leaves.
 func SpruceLeaves() LeavesType {
 	return LeavesType{1}
 }
 
-// BirchLeaves returns birch leaves.
 func BirchLeaves() LeavesType {
 	return LeavesType{2}
 }
 
-// JungleLeaves returns jungle leaves.
 func JungleLeaves() LeavesType {
 	return LeavesType{3}
 }
 
-// AcaciaLeaves returns acacia leaves.
 func AcaciaLeaves() LeavesType {
 	return LeavesType{4}
 }
 
-// DarkOakLeaves returns dark oak leaves.
 func DarkOakLeaves() LeavesType {
 	return LeavesType{5}
 }
 
-// MangroveLeaves returns mangrove leaves.
 func MangroveLeaves() LeavesType {
 	return LeavesType{6}
 }
 
-// CherryLeaves returns cherry leaves.
 func CherryLeaves() LeavesType {
 	return LeavesType{7}
 }
 
-// PaleOakLeaves returns pale oak leaves.
 func PaleOakLeaves() LeavesType {
 	return LeavesType{8}
 }
 
-// AzaleaLeaves returns azalea leaves.
 func AzaleaLeaves() LeavesType {
 	return LeavesType{9}
 }
 
-// FloweringAzaleaLeaves returns flowering azalea leaves.
 func FloweringAzaleaLeaves() LeavesType {
 	return LeavesType{10}
 }
 
-// OrangePoplarLeaves returns orange poplar leaves material.
 func OrangePoplarLeaves() LeavesType {
 	return LeavesType{11}
 }
 
-// RedPoplarLeaves returns red poplar leaves material.
 func RedPoplarLeaves() LeavesType {
 	return LeavesType{12}
 }
 
-// YellowPoplarLeaves returns yellow poplar leaves material.
 func YellowPoplarLeaves() LeavesType {
 	return LeavesType{13}
 }
 
-// PoplarLeavesTypes returns the leaves types of poplar, which has no plain variant.
 func PoplarLeavesTypes() []LeavesType {
 	return []LeavesType{OrangePoplarLeaves(), RedPoplarLeaves(), YellowPoplarLeaves()}
 }
 
-// LeavesTypes returns all supported leaves types.
 func LeavesTypes() []LeavesType {
 	return []LeavesType{
 		OakLeaves(),
@@ -100,7 +83,6 @@ func LeavesTypes() []LeavesType {
 	}
 }
 
-// WoodLeavesTypes returns all supported leaves types that have an underlying wood type.
 func WoodLeavesTypes() []LeavesType {
 	return []LeavesType{
 		OakLeaves(),
@@ -120,12 +102,10 @@ func WoodLeavesTypes() []LeavesType {
 
 type leavesType uint8
 
-// Uint8 returns the leaves type as a uint8.
 func (t leavesType) Uint8() uint8 {
 	return uint8(t)
 }
 
-// String returns the Bedrock identifier suffix for the leaves type.
 func (t leavesType) String() string {
 	switch t {
 	case 9:
@@ -145,7 +125,6 @@ func (t leavesType) String() string {
 	panic("unknown leaves type")
 }
 
-// Sapling returns the sapling that the leaves may drop, if there is one.
 func (t leavesType) Sapling() (SaplingType, bool) {
 	switch t {
 	case 0:
@@ -171,7 +150,6 @@ func (t leavesType) Sapling() (SaplingType, bool) {
 	}
 }
 
-// Wood returns the underlying wood type of the leaves if there is one.
 func (t leavesType) Wood() (WoodType, bool) {
 	switch t {
 	case 0:

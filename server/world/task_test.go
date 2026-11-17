@@ -128,9 +128,7 @@ func TestEntityDoCancelAfterInvalidatedWeakTransactionDoesNotPoisonHandle(t *tes
 	task := h.Do(func(*Tx, Entity) {
 		t.Error("cancelled task ran")
 	})
-	// The fast path in schedule may queue directly without a weak
-	// transaction. Either way, the task must still be cancellable while
-	// pending.
+
 	if !task.Cancel() {
 		t.Fatal("expected pending task to cancel")
 	}
@@ -169,9 +167,6 @@ func TestDoDoesNotBlockOwnerWhenQueueFull(t *testing.T) {
 	}
 }
 
-// TestWeakExecDoesNotBlockOwnerWhenQueueFull ensures an off-owner weak
-// transaction blocked on a full queue does not hold scheduleMu, which would
-
 func TestWeakExecDoesNotBlockOwnerWhenQueueFull(t *testing.T) {
 	w := New()
 
@@ -182,23 +177,19 @@ func TestWeakExecDoesNotBlockOwnerWhenQueueFull(t *testing.T) {
 	proceed := make(chan struct{})
 	release := make(chan struct{})
 
-	// Occupy the world owner goroutine.
 	w.exec(func(tx *Tx) {
 		close(entered)
 		<-proceed
-		// Owner-side fire-and-forget must not block on scheduleMu.
+
 		w.Do(func(tx *Tx) {})
 		close(release)
 	})
 	<-entered
 
-	// Fill the queue to capacity while the owner is busy.
 	for i := 0; i < cap(w.queue); i++ {
 		w.queue <- normalTransaction{c: make(chan struct{}), f: func(tx *Tx) {}}
 	}
 
-	// Entity task whose weak transaction ends up in World.weakExec with the
-	// queue full.
 	task := h.Do(func(tx *Tx, e Entity) {})
 	time.Sleep(200 * time.Millisecond)
 

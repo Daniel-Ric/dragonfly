@@ -2,24 +2,18 @@ package item
 
 import "slices"
 
-// BookAndQuill is an item used to write WrittenBook(s).
 type BookAndQuill struct {
-	// Pages represents the pages within the book.
 	Pages []string
 }
 
-// MaxCount always returns 1.
 func (BookAndQuill) MaxCount() int {
 	return 1
 }
 
-// TotalPages returns the total number of pages in the book.
 func (b BookAndQuill) TotalPages() int {
 	return len(b.Pages)
 }
 
-// Page returns a specific page from the book and true when the page exists. It will otherwise return an empty string
-// and false.
 func (b BookAndQuill) Page(page int) (string, bool) {
 	if page < 0 || len(b.Pages) <= page {
 		return "", false
@@ -27,7 +21,6 @@ func (b BookAndQuill) Page(page int) (string, bool) {
 	return b.Pages[page], true
 }
 
-// DeletePage attempts to delete a page from the book.
 func (b BookAndQuill) DeletePage(page int) BookAndQuill {
 	if page < 0 || page >= 50 {
 		panic("invalid page number")
@@ -39,7 +32,6 @@ func (b BookAndQuill) DeletePage(page int) BookAndQuill {
 	return b
 }
 
-// InsertPage attempts to insert a page within the book
 func (b BookAndQuill) InsertPage(page int, text string) BookAndQuill {
 	if page < 0 || page >= 50 {
 		panic("invalid page number")
@@ -54,8 +46,6 @@ func (b BookAndQuill) InsertPage(page int, text string) BookAndQuill {
 	return b
 }
 
-// SetPage writes a page to the book, if the page doesn't exist it will be created. It will panic if the
-// text is longer then 256 characters. It will return a new book representing this data.
 func (b BookAndQuill) SetPage(page int, text string) BookAndQuill {
 	if page < 0 || page >= 50 {
 		panic("invalid page number")
@@ -72,8 +62,6 @@ func (b BookAndQuill) SetPage(page int, text string) BookAndQuill {
 	return b
 }
 
-// SwapPages swaps two different pages, it will panic if the largest of the two numbers doesn't exist. It will
-// return the newly updated pages.
 func (b BookAndQuill) SwapPages(pageOne, pageTwo int) BookAndQuill {
 	if pageOne < 0 || pageTwo < 0 {
 		panic("negative page number")
@@ -85,7 +73,6 @@ func (b BookAndQuill) SwapPages(pageOne, pageTwo int) BookAndQuill {
 	return b
 }
 
-// DecodeNBT ...
 func (b BookAndQuill) DecodeNBT(data map[string]any) any {
 	pages, _ := data["pages"].([]any)
 	for _, page := range pages {
@@ -98,7 +85,6 @@ func (b BookAndQuill) DecodeNBT(data map[string]any) any {
 	return b
 }
 
-// EncodeNBT ...
 func (b BookAndQuill) EncodeNBT() map[string]any {
 	if len(b.Pages) == 0 {
 		return nil
@@ -110,7 +96,6 @@ func (b BookAndQuill) EncodeNBT() map[string]any {
 	return map[string]any{"pages": pages}
 }
 
-// EncodeItem ...
 func (BookAndQuill) EncodeItem() (name string, meta int16) {
 	return "minecraft:writable_book", 0
 }

@@ -9,7 +9,6 @@ import (
 	"time"
 )
 
-// NewAreaEffectCloud creates a new area effect cloud entity and returns it.
 func NewAreaEffectCloud(opts world.EntitySpawnOpts, p potion.Potion) *world.EntityHandle {
 	config := areaEffectCloudConf
 	config.Potion = p
@@ -28,7 +27,6 @@ var areaEffectCloudConf = AreaEffectCloudBehaviourConfig{
 	ReapplicationDelay: time.Second * 2,
 }
 
-// NewAreaEffectCloudWith ...
 func NewAreaEffectCloudWith(opts world.EntitySpawnOpts, t potion.Potion, duration, reapplicationDelay, durationOnUse time.Duration, radius, radiusOnUse, radiusGrowth float64) *world.EntityHandle {
 	config := AreaEffectCloudBehaviourConfig{
 		Potion:             t,
@@ -42,7 +40,6 @@ func NewAreaEffectCloudWith(opts world.EntitySpawnOpts, t potion.Potion, duratio
 	return opts.New(AreaEffectCloudType, config)
 }
 
-// AreaEffectCloudType is a world.EntityType implementation for AreaEffectCloud.
 var AreaEffectCloudType areaEffectCloudType
 
 type areaEffectCloudType struct{}

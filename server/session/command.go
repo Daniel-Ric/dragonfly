@@ -10,8 +10,6 @@ import (
 	"golang.org/x/text/language"
 )
 
-// SendCommandOutput sends the output of a command to the player. It will be shown to the caller of the
-// command, which might be the player or a websocket server.
 func (s *Session) SendCommandOutput(output *cmd.Output, l language.Tag) {
 	if s == Nop {
 		return
@@ -45,9 +43,6 @@ type translation interface {
 	Params(l language.Tag) []string
 }
 
-// BuildAvailableCommands builds an AvailableCommands packet and the runnable command map for the Source
-// passed. The input map may contain aliases. It returns the AvailableCommands packet and the runnable command map
-// for the commands that the Source can execute.
 func BuildAvailableCommands(
 	commands map[string]cmd.Command,
 	src cmd.Source,
@@ -67,7 +62,7 @@ func BuildAvailableCommands(
 
 	for alias, c := range commands {
 		if c.Name() != alias {
-			// Don't add duplicate entries for aliases.
+
 			continue
 		}
 
@@ -166,8 +161,6 @@ func BuildAvailableCommands(
 	return pk, m
 }
 
-// sendAvailableCommands sends all available commands of the server. Once sent, they will be visible in the
-// /help list and will be auto-completed.
 func (s *Session) sendAvailableCommands(co Controllable, softEnums map[string]struct{}) map[string]map[int]cmd.Runnable {
 	commands := cmd.Commands()
 	pk, m := BuildAvailableCommands(commands, co, softEnums)
@@ -180,8 +173,6 @@ type commandEnum struct {
 	Options []string
 }
 
-// valueToParamType finds the command argument type of the value passed and returns it, in addition to creating
-// an enum if applicable.
 func valueToParamType(i cmd.ParamInfo, source cmd.Source) (t uint32, enum commandEnum) {
 	switch i.Value.(type) {
 	case int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
@@ -216,9 +207,6 @@ func valueToParamType(i cmd.ParamInfo, source cmd.Source) (t uint32, enum comman
 	return protocol.CommandArgTypeRValue, enum
 }
 
-// resendCommands resends all commands that a Session has access to if the map of runnable commands passed does not
-// match with the commands that the Session is currently allowed to execute.
-// True is returned if the commands were resent.
 func (s *Session) resendCommands(
 	before map[string]map[int]cmd.Runnable,
 	co Controllable,
@@ -237,7 +225,7 @@ func (s *Session) resendCommands(
 	if len(before) != len(m) {
 		return s.sendAvailableCommands(co, softEnums), true
 	}
-	// First check for commands that were newly added.
+
 	for name, r := range m {
 		for k := range r {
 			if _, ok := before[name][k]; !ok {
@@ -245,7 +233,7 @@ func (s *Session) resendCommands(
 			}
 		}
 	}
-	// Then check for commands that a player could execute before, but no longer can.
+
 	for name, r := range before {
 		for k := range r {
 			if _, ok := m[name][k]; !ok {
@@ -256,7 +244,6 @@ func (s *Session) resendCommands(
 	return m, false
 }
 
-// enums returns a map of all enums exposed to the Session and records the values those enums currently hold.
 func (s *Session) enums(co Controllable) (map[string]cmd.Enum, map[string][]string) {
 	enums, enumValues := make(map[string]cmd.Enum), make(map[string][]string)
 	for alias, c := range cmd.Commands() {
@@ -274,9 +261,6 @@ func (s *Session) enums(co Controllable) (map[string]cmd.Enum, map[string][]stri
 	return enums, enumValues
 }
 
-// resendEnums checks the options of the enums passed against the values that were previously recorded. If they do not
-// match, and the enum is in softEnums, the enum is resent via UpdateSoftEnum. If the enum is not yet in softEnums,
-// it is added and the full AvailableCommands packet is resent.
 func (s *Session) resendEnums(
 	enums map[string]cmd.Enum,
 	before map[string][]string,

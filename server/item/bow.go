@@ -8,15 +8,12 @@ import (
 	"time"
 )
 
-// Bow is a ranged weapon that fires arrows.
 type Bow struct{}
 
-// MaxCount always returns 1.
 func (Bow) MaxCount() int {
 	return 1
 }
 
-// DurabilityInfo ...
 func (Bow) DurabilityInfo() DurabilityInfo {
 	return DurabilityInfo{
 		MaxDurability: 385,
@@ -24,24 +21,22 @@ func (Bow) DurabilityInfo() DurabilityInfo {
 	}
 }
 
-// FuelInfo ...
 func (Bow) FuelInfo() FuelInfo {
 	return newFuelInfo(time.Second * 10)
 }
 
-// Release ...
 func (Bow) Release(releaser Releaser, tx *world.Tx, ctx *UseContext, duration time.Duration) {
 	creative := releaser.GameMode().CreativeInventory()
 	ticks := duration.Milliseconds() / 50
 	if ticks < 3 {
-		// The player must hold the bow for at least three ticks.
+
 		return
 	}
 
 	d := float64(ticks) / 20
 	force := math.Min((d*d+d*2)/3, 1)
 	if force < 0.1 {
-		// The force must be at least 0.1.
+
 		return
 	}
 
@@ -50,13 +45,13 @@ func (Bow) Release(releaser Releaser, tx *world.Tx, ctx *UseContext, duration ti
 		return ok
 	})
 	if !ok && !creative {
-		// No arrows in inventory and not in creative mode.
+
 		return
 	}
 
 	var tip potion.Potion
 	if !arrow.Empty() {
-		// Arrow is empty if not found in the creative inventory.
+
 		tip = arrow.Item().(Arrow).Tip
 	}
 
@@ -103,17 +98,14 @@ func (Bow) Release(releaser Releaser, tx *world.Tx, ctx *UseContext, duration ti
 	tx.PlaySound(releaser.Position(), sound.BowShoot{})
 }
 
-// EnchantmentValue ...
 func (Bow) EnchantmentValue() int {
 	return 1
 }
 
-// Requirements returns the required items to release this item.
 func (Bow) Requirements() []Stack {
 	return []Stack{NewStack(Arrow{}, 1)}
 }
 
-// EncodeItem ...
 func (Bow) EncodeItem() (name string, meta int16) {
 	return "minecraft:bow", 0
 }

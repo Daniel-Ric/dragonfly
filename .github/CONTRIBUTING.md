@@ -7,10 +7,10 @@ general it is recommended to stick to them when contributing, but you should use
 judgement. Feel free to propose changes to this document in our Discord.
 
 ### Issues
-Issues are very welcome, both in the form of bug reports and feature requests. 
+Issues are very welcome, both in the form of bug reports and feature requests.
 
-When opening a bug report, please try to provide as much information as you can to reproduce the issue. When opening a 
-feature request, please be as clear as you can and provide concrete examples of how you think the proposed feature 
+When opening a bug report, please try to provide as much information as you can to reproduce the issue. When opening a
+feature request, please be as clear as you can and provide concrete examples of how you think the proposed feature
 should work. The more precise you are, the easier it is for someone to pick up your request. Don't be afraid to propose
 any ideas you might have, they may help people looking to pick up your feature request!
 
@@ -35,22 +35,22 @@ opening a pull request:
 * Make sure to provide documentation for symbols where adequate. We generally follow the following
   conventions for documentation in pull requests:
   - Exported symbols (TypeName, FunctionName) should always have documentation over them, but if
-    the function exists merely to satisfy an interface, the documentation may read 
+    the function exists merely to satisfy an interface, the documentation may read
     `// FunctionName ...` or be completely absent if the method has no functional behaviour.
   - Unexported symbols (typeName, functionName) _should_ have documentation, but doing so is not
     mandatory if the function is very simple and needs no clarification.
 * Make sure to use British English and proper punctuation throughout symbol names, variables and
   documentation.
-* Where possible, try to expose as few exported symbols (functions, types) as possible, unless 
-  strictly necessary. This makes it easier for us to change code in the future and ensures that 
+* Where possible, try to expose as few exported symbols (functions, types) as possible, unless
+  strictly necessary. This makes it easier for us to change code in the future and ensures that
   users cannot use functions not suitable for the API.
 * In big functions it can become difficult to track the execution flow. Try to `return` as quickly
-  possible in functions so that the main code flow is minimally indented and therefore easy to 
+  possible in functions so that the main code flow is minimally indented and therefore easy to
   track and understand.
 * In places where there are three or more sequential variable declarations, these should be grouped
   into a single `var ( )` block.
 * Try to be conservative with the usage of generics. While these are often useful, they can quickly
-  pollute code if used in excess. Consider carefully if generics are needed, particularly for 
+  pollute code if used in excess. Consider carefully if generics are needed, particularly for
   exported types and functions. Don't hesitate on using them if they are able to clean up the code
   significantly.
 * We strive to have only completely functional features in the codebase. While we recognise that
@@ -61,6 +61,6 @@ opening a pull request:
 * When you open a PR, we assume you have tested your code and made sure it is working as intended.
   As a general recommendation, you should enable the Minecraft Content Log in the Profile settings
   so that it becomes obvious when invalid data is sent to the client.
-  
+
 If you run into a problem or otherwise need help with your pull request, please feel free to reach
 out to us on Discord, so we can work towards a complete pull request together.

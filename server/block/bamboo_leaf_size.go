@@ -1,33 +1,27 @@
 package block
 
-// BambooLeafSize represents the size of bamboo leaves.
 type BambooLeafSize struct {
 	bamboo
 }
 
 type bamboo uint8
 
-// BambooSizeNoLeaves ...
 func BambooSizeNoLeaves() BambooLeafSize {
 	return BambooLeafSize{0}
 }
 
-// BambooSizeSmallLeaves ...
 func BambooSizeSmallLeaves() BambooLeafSize {
 	return BambooLeafSize{1}
 }
 
-// BambooSizeLargeLeaves ...
 func BambooSizeLargeLeaves() BambooLeafSize {
 	return BambooLeafSize{2}
 }
 
-// Uint8 ...
 func (b bamboo) Uint8() uint8 {
 	return uint8(b)
 }
 
-// String ...
 func (b bamboo) String() string {
 	switch b {
 	case 0:
@@ -40,7 +34,6 @@ func (b bamboo) String() string {
 	panic("unknown bamboo leaf size")
 }
 
-// Name ...
 func (b bamboo) Name() string {
 	switch b {
 	case 0:
@@ -53,7 +46,6 @@ func (b bamboo) Name() string {
 	panic("unknown bamboo leaf size")
 }
 
-// BambooLeafSizes returns all possible bamboo leaf sizes.
 func BambooLeafSizes() []BambooLeafSize {
 	return []BambooLeafSize{BambooSizeNoLeaves(), BambooSizeSmallLeaves(), BambooSizeLargeLeaves()}
 }

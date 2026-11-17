@@ -10,9 +10,6 @@ import (
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-// TestTorchBreaksWithoutSupport verifies that a torch is broken by a neighbour
-// update on the tick after its supporting block is removed, using a
-// synchronous World to make the tick deterministic.
 func TestTorchBreaksWithoutSupport(t *testing.T) {
 	w := world.Config{Synchronous: true, Entities: entity.DefaultRegistry}.New()
 	defer w.Close()

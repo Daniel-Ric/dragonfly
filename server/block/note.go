@@ -11,24 +11,20 @@ import (
 	"github.com/df-mc/dragonfly/server/world/sound"
 )
 
-// Note is a musical block that emits sounds when powered with redstone.
 type Note struct {
 	solid
 	bass
 
-	// Pitch is the current pitch the note block is set to. Value ranges from 0-24.
 	Pitch int
-	// Powered is whether the note block was powered during its last redstone update.
+
 	Powered bool
 }
 
-// playNote emits the configured note sound and particle at pos.
 func (n Note) playNote(pos cube.Pos, tx *world.Tx) {
 	tx.PlaySound(pos.Vec3(), sound.Note{Instrument: n.instrument(pos, tx), Pitch: n.Pitch})
 	tx.AddParticle(pos.Vec3(), particle.Note{Instrument: n.Instrument(), Pitch: n.Pitch})
 }
 
-// instrument returns the note block instrument selected by the block below it.
 func (n Note) instrument(pos cube.Pos, tx *world.Tx) sound.Instrument {
 	if instrumentBlock, ok := tx.Block(pos.Side(cube.FaceDown)).(interface {
 		Instrument() sound.Instrument
@@ -58,7 +54,6 @@ func (n Note) Activate(pos cube.Pos, _ cube.Face, tx *world.Tx, _ item.User, _ *
 	return true
 }
 
-// RedstonePowerUpdate records power changes; sound is deferred to post-update so cancellation can suppress it.
 func (n Note) RedstonePowerUpdate(pos cube.Pos, tx *world.Tx, power int) (world.Block, bool) {
 	powered := power > 0
 	if powered == n.Powered {
@@ -68,7 +63,6 @@ func (n Note) RedstonePowerUpdate(pos cube.Pos, tx *world.Tx, power int) (world.
 	return n, true
 }
 
-// RedstonePowerPostUpdate plays the note after an uncancelled rising redstone edge.
 func (n Note) RedstonePowerPostUpdate(pos cube.Pos, tx *world.Tx, before, after world.Block, _, _ int) {
 	beforeNote, beforeOK := before.(Note)
 	afterNote, afterOK := after.(Note)
@@ -78,7 +72,6 @@ func (n Note) RedstonePowerPostUpdate(pos cube.Pos, tx *world.Tx, before, after 
 	afterNote.playNote(pos, tx)
 }
 
-// canPlay reports whether the block above the note block is air.
 func (n Note) canPlay(pos cube.Pos, tx *world.Tx) bool {
 	_, ok := tx.Block(pos.Side(cube.FaceUp)).(Air)
 	return ok

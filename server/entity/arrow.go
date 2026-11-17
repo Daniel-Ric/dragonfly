@@ -10,25 +10,18 @@ import (
 	"github.com/df-mc/dragonfly/server/world/sound"
 )
 
-// NewArrow creates a new Arrow and returns it. It is equivalent to calling NewTippedArrow with `potion.Potion{}` as
-// tip.
 func NewArrow(opts world.EntitySpawnOpts, owner world.Entity) *world.EntityHandle {
 	return NewTippedArrowWithDamage(opts, 2.0, owner, potion.Potion{})
 }
 
-// NewArrowWithDamage creates a new Arrow with the given base damage, and returns it. It is equivalent to calling
-// NewTippedArrowWithDamage with `potion.Potion{}` as tip.
 func NewArrowWithDamage(opts world.EntitySpawnOpts, damage float64, owner world.Entity) *world.EntityHandle {
 	return NewTippedArrowWithDamage(opts, damage, owner, potion.Potion{})
 }
 
-// NewTippedArrow creates a new Arrow with a potion effect added to an entity when hit.
 func NewTippedArrow(opts world.EntitySpawnOpts, owner world.Entity, tip potion.Potion) *world.EntityHandle {
 	return NewTippedArrowWithDamage(opts, 2.0, owner, tip)
 }
 
-// NewTippedArrowWithDamage creates a new Arrow with a potion effect added to an entity when hit and, and returns it.
-// It uses the given damage as the base damage.
 func NewTippedArrowWithDamage(opts world.EntitySpawnOpts, damage float64, owner world.Entity, tip potion.Potion) *world.EntityHandle {
 	conf := arrowConf
 	conf.Damage = damage
@@ -45,7 +38,6 @@ var arrowConf = ProjectileBehaviourConfig{
 	SurviveBlockCollision: true,
 }
 
-// boolByte returns 1 if the bool passed is true, or 0 if it is false.
 func boolByte(b bool) uint8 {
 	if b {
 		return 1
@@ -53,7 +45,6 @@ func boolByte(b bool) uint8 {
 	return 0
 }
 
-// ArrowType is a world.EntityType implementation for Arrow.
 var ArrowType arrowType
 
 type arrowType struct{}
@@ -90,7 +81,7 @@ func (arrowType) EncodeNBT(data *world.EntityData) map[string]any {
 		"player":       boolByte(!b.conf.DisablePickup),
 		"isCreative":   boolByte(b.conf.PickupItem.Empty()),
 	}
-	// TODO: Save critical flag if Minecraft ever saves it?
+
 	if b.collided {
 		m["StuckToBlockPos"] = nbtconv.PosToInt32Slice(b.collisionPos)
 	}

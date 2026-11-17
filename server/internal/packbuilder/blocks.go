@@ -8,13 +8,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	_ "unsafe" // Imported for compiler directives.
+	_ "unsafe"
 
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-// buildBlocks builds all the block-related files for the resource pack. This includes textures, geometries, language
-// entries and terrain texture atlas.
 func buildBlocks(reg world.BlockRegistry, dir string) (count int, lang []string) {
 	if err := os.MkdirAll(filepath.Join(dir, "models/blocks"), os.ModePerm); err != nil {
 		panic(err)
@@ -54,7 +52,6 @@ func buildBlocks(reg world.BlockRegistry, dir string) (count int, lang []string)
 	return
 }
 
-// buildBlockTexture creates a PNG file for the block from the provided image and name and writes it to the pack.
 func buildBlockTexture(dir, name string, img image.Image) {
 	texture, err := os.Create(filepath.Join(dir, fmt.Sprintf("textures/blocks/%s.png", name)))
 	if err != nil {
@@ -69,7 +66,6 @@ func buildBlockTexture(dir, name string, img image.Image) {
 	}
 }
 
-// buildBlockAtlas creates the identifier to texture mapping and writes it to the pack.
 func buildBlockAtlas(dir string, atlas map[string]any) {
 	b, err := json.Marshal(atlas)
 	if err != nil {

@@ -10,22 +10,17 @@ import (
 	"github.com/df-mc/dragonfly/server/world/portal"
 )
 
-// ringFrame is one (position, facing) pair on an end portal ring.
 type ringFrame struct {
 	pos    cube.Pos
 	facing cube.Direction
 }
 
-// buildEndPortalRing places a complete twelve-frame end portal ring around center, with every frame holding an eye
-// and facing the centre.
 func buildEndPortalRing(tx *world.Tx, center cube.Pos) {
 	for _, fp := range endPortalRingFrames(center) {
 		tx.SetBlock(fp.pos, block.EndPortalFrame{Facing: fp.facing, Eye: true}, nil)
 	}
 }
 
-// endRingOffsets is a hand-written oracle of the twelve (offset from centre, facing) pairs of a valid ring,
-// independent of the production ring geometry.
 var endRingOffsets = []ringFrame{
 	{cube.Pos{-1, 0, -2}, cube.South}, {cube.Pos{0, 0, -2}, cube.South}, {cube.Pos{1, 0, -2}, cube.South},
 	{cube.Pos{2, 0, -1}, cube.West}, {cube.Pos{2, 0, 0}, cube.West}, {cube.Pos{2, 0, 1}, cube.West},
@@ -33,7 +28,6 @@ var endRingOffsets = []ringFrame{
 	{cube.Pos{-2, 0, 1}, cube.East}, {cube.Pos{-2, 0, 0}, cube.East}, {cube.Pos{-2, 0, -1}, cube.East},
 }
 
-// endPortalRingFrames returns the twelve (frame position, facing) pairs of a valid ring around center.
 func endPortalRingFrames(center cube.Pos) []ringFrame {
 	frames := make([]ringFrame, len(endRingOffsets))
 	for i, f := range endRingOffsets {
@@ -42,7 +36,6 @@ func endPortalRingFrames(center cube.Pos) []ringFrame {
 	return frames
 }
 
-// interiorPositions returns the 3x3 interior block positions around center.
 func interiorPositions(center cube.Pos) []cube.Pos {
 	out := make([]cube.Pos, 0, 9)
 	for dx := -1; dx <= 1; dx++ {
@@ -153,11 +146,9 @@ func TestEndPortalDespawnsOnFrameBreak(t *testing.T) {
 			t.Fatal("ActivateEndPortal() = false on a complete ring, want true")
 		}
 
-		// Break one frame: the portal blocks should despawn once the ring is no longer complete.
 		broken := endPortalRingFrames(center)[5]
 		tx.SetBlock(broken.pos, nil, nil)
 
-		// Drive a neighbour update on an interior end_portal block, mimicking what the world does after the removal.
 		ep, ok := tx.Block(center).(block.EndPortal)
 		if !ok {
 			t.Fatalf("centre block = %T, want block.EndPortal", tx.Block(center))
@@ -183,7 +174,6 @@ func TestEndPortalKeptOnPortalBlockBreak(t *testing.T) {
 			t.Fatal("ActivateEndPortal() = false on a complete ring, want true")
 		}
 
-		// Break the centre portal block: the ring is still complete, so the other portal blocks must stay.
 		tx.SetBlock(center, nil, nil)
 		neighbour := center.Add(cube.Pos{1, 0, 0})
 		ep, ok := tx.Block(neighbour).(block.EndPortal)

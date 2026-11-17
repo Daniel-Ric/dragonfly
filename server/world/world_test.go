@@ -10,8 +10,6 @@ import (
 	"github.com/go-gl/mathgl/mgl64"
 )
 
-// TestSynchronousWorldDo verifies that Do on a synchronous World runs the task
-// on the calling goroutine and returns a completed task.
 func TestSynchronousWorldDo(t *testing.T) {
 	w := Config{Synchronous: true}.New()
 	defer w.Close()
@@ -28,9 +26,6 @@ func TestSynchronousWorldDo(t *testing.T) {
 	}
 }
 
-// TestSynchronousWorldAdvanceTick verifies that a synchronous World does not
-// tick on its own and that AdvanceTick advances the current tick exactly once
-// per call, even without any viewers.
 func TestSynchronousWorldAdvanceTick(t *testing.T) {
 	w := Config{Synchronous: true}.New()
 	defer w.Close()

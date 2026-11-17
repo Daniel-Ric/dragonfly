@@ -10,8 +10,6 @@ import (
 	"github.com/df-mc/dragonfly/server/world/sound"
 )
 
-// NewSplashPotion creates a splash potion. SplashPotion is an item that grants
-// effects when thrown.
 func NewSplashPotion(opts world.EntitySpawnOpts, t potion.Potion, owner world.Entity) *world.EntityHandle {
 	colour, _ := effect.ResultingColour(t.Effects())
 
@@ -31,7 +29,6 @@ var splashPotionConf = ProjectileBehaviourConfig{
 	Sound:   sound.GlassBreak{},
 }
 
-// SplashPotionType is a world.EntityType implementation for SplashPotion.
 var SplashPotionType splashPotionType
 
 type splashPotionType struct{}

@@ -6,7 +6,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// Sleeper represents an entity that can sleep.
 type Sleeper interface {
 	Entity
 
@@ -21,7 +20,6 @@ type Sleeper interface {
 	Wake()
 }
 
-// Time constants for sleep usage.
 const (
 	TimeSleep         = 12542
 	TimeWake          = 23459
@@ -35,8 +33,6 @@ func spectating(s Sleeper) bool {
 	return ok && g.GameMode() == GameModeSpectator
 }
 
-// tryAdvanceDay attempts to advance the day of the world, by first ensuring that all sleepers are sleeping, and then
-// updating the time of day.
 func (ticker) tryAdvanceDay(tx *Tx, timeCycle bool) {
 	sleepers := tx.Sleepers()
 	time := tx.w.Time() % TimeFull
@@ -55,7 +51,7 @@ func (ticker) tryAdvanceDay(tx *Tx, timeCycle bool) {
 		if _, ok := s.Sleeping(); ok {
 			sleeping = true
 		} else if !spectating(s) {
-			// We can't advance the time - not everyone is sleeping.
+
 			return
 		}
 	}

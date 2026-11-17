@@ -13,11 +13,10 @@ func init() {
 	item.RegisterEnchantment(7, DepthStrider)
 	item.RegisterEnchantment(8, AquaAffinity)
 	item.RegisterEnchantment(9, Sharpness)
-	// TODO: (10) Smite. (Requires undead mobs)
-	// TODO: (11) Bane of Arthropods. (Requires arthropod mobs)
+
 	item.RegisterEnchantment(12, Knockback)
 	item.RegisterEnchantment(13, FireAspect)
-	// TODO: (14) Looting.
+
 	item.RegisterEnchantment(15, Efficiency)
 	item.RegisterEnchantment(16, SilkTouch)
 	item.RegisterEnchantment(17, Unbreaking)
@@ -26,16 +25,11 @@ func init() {
 	item.RegisterEnchantment(20, Punch)
 	item.RegisterEnchantment(21, Flame)
 	item.RegisterEnchantment(22, Infinity)
-	// TODO: (23) Luck of the Sea.
-	// TODO: (24) Lure.
-	// TODO: (25) Frost Walker.
+
 	item.RegisterEnchantment(26, Mending)
-	// TODO: (27) Curse of Binding.
+
 	item.RegisterEnchantment(28, CurseOfVanishing)
-	// TODO: (29) Impaling.
-	// TODO: (30) Riptide.
-	// TODO: (31) Loyalty.
-	// TODO: (32) Channeling.
+
 	item.RegisterEnchantment(33, Multishot)
 	item.RegisterEnchantment(34, Piercing)
 	item.RegisterEnchantment(35, QuickCharge)

@@ -9,10 +9,6 @@ import (
 	"github.com/sandertv/gophertunnel/minecraft/protocol"
 )
 
-// Data holds a collection of data that specify a range of Settings of the
-// world. These Settings usually alter the way that players interact with the
-// world. The data held here is usually saved in a level.dat file of the world.
-// Data may be used in LevelDat.Unmarshal to collect the data of the level.dat.
 type Data struct {
 	BaseGameVersion                string `nbt:"baseGameVersion"`
 	BiomeOverride                  string
@@ -156,7 +152,6 @@ type Data struct {
 	ServerEditorConnectionPolicy           int32          `nbt:"serverEditorConnectionPolicy"`
 }
 
-// FillDefault fills out d with all the default level.dat values.
 func (d *Data) FillDefault() {
 	d.Abilities.AttackMobs = true
 	d.Abilities.AttackPlayers = true
@@ -228,11 +223,14 @@ func (d *Data) FillDefault() {
 	d.XBLBroadcastIntent = 3
 }
 
-// Settings returns a world.Settings value based on the properties stored in d.
 func (d *Data) Settings() *world.Settings {
 	d.WorldStartCount += 1
 	difficulty, _ := world.DifficultyByID(int(d.Difficulty))
-	mode, _ := world.GameModeByID(int(d.GameType))
+	modeID := int(d.GameType)
+	if modeID == 6 {
+		modeID = 3
+	}
+	mode, _ := world.GameModeByID(modeID)
 	return &world.Settings{
 		Name:            d.LevelName,
 		Spawn:           cube.Pos{int(d.SpawnX), int(d.SpawnY), int(d.SpawnZ)},
@@ -250,7 +248,6 @@ func (d *Data) Settings() *world.Settings {
 	}
 }
 
-// PutSettings updates d with the Settings stored in s.
 func (d *Data) PutSettings(s *world.Settings) {
 	d.LevelName = s.Name
 	d.SpawnX, d.SpawnY, d.SpawnZ = int32(s.Spawn.X()), int32(s.Spawn.Y()), int32(s.Spawn.Z())
@@ -269,6 +266,9 @@ func (d *Data) PutSettings(s *world.Settings) {
 	d.CurrentTick = s.CurrentTick
 	d.ServerChunkTickRange = s.TickRange
 	mode, _ := world.GameModeID(s.DefaultGameMode)
+	if mode == 3 {
+		mode = 6
+	}
 	d.GameType = int32(mode)
 	difficulty, _ := world.DifficultyID(s.Difficulty)
 	d.Difficulty = int32(difficulty)

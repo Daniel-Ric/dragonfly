@@ -14,41 +14,25 @@ import (
 	"github.com/go-gl/mathgl/mgl64"
 )
 
-// ExplosionConfig is the configuration for an explosion. The sound, particle, item drop chance and more can all be
-// configured through this configuration. The position and size come from the world.ExplosionSource passed to Explode.
 type ExplosionConfig struct {
-	// RandSource is the source to use for the explosion "randomness". If set
-	// to nil, RandSource defaults to a `rand.PCG`source seeded with
-	// `time.Now().UnixNano()`.
 	RandSource rand.Source
-	// SpawnFire will cause the explosion to randomly start fires in 1/3 of all destroyed air blocks that are
-	// above opaque blocks.
+
 	SpawnFire bool
-	// SuppressUnderwaterImpact prevents the explosion from affecting entities through liquid layers. Bedrock Edition
-	// applies this to every explosion.
+
 	SuppressUnderwaterImpact bool
-	// ItemDropChance specifies how item drops should be handled. By default,
-	// the item drop chance is 1/Size. If negative, no items will be dropped by
-	// the explosion. If set to 1 or higher, all items are dropped.
+
 	ItemDropChance float64
 
-	// Sound is the sound to play when the explosion is created. If set to nil, this will default to the sound of a
-	// regular explosion.
 	Sound world.Sound
-	// Particle is the particle to spawn when the explosion is created. If set to nil, this will default to the particle
-	// of a regular huge explosion.
+
 	Particle world.Particle
 }
 
-// ExplodableEntity represents an entity that can be exploded.
 type ExplodableEntity interface {
-	// Explode is called when an explosion occurs. The entity can react using the source and impact provided.
 	Explode(src world.ExplosionSource, impact float64)
 }
 
-// Explodable represents a block that can be exploded.
 type Explodable interface {
-	// Explode is called when an explosion occurs. The block can react using the source passed.
 	Explode(src world.ExplosionSource, pos cube.Pos, tx *world.Tx)
 }
 
@@ -63,10 +47,8 @@ const (
 	explosionBlockAffected
 )
 
-// rays ...
 var rays = make([]mgl64.Vec3, 0, 1352)
 
-// init ...
 func init() {
 	for x := 0.0; x < 16; x++ {
 		for y := 0.0; y < 16; y++ {
@@ -80,7 +62,6 @@ func init() {
 	}
 }
 
-// Explode performs the explosion as specified by the configuration.
 func (c ExplosionConfig) Explode(tx *world.Tx, src world.ExplosionSource) {
 	if c.Sound == nil {
 		c.Sound = sound.Explosion{}
@@ -120,7 +101,7 @@ func (c ExplosionConfig) Explode(tx *world.Tx, src world.ExplosionSource) {
 
 	estimatedBlocks := max(32, min(4096, int(size*size*size*16)))
 	if _, ok := tx.Liquid(cube.PosFromVec3(explosionPos)); ok {
-		// Liquids such as water stop a regular TNT blast at the source, so avoid reserving space for a full blast.
+
 		estimatedBlocks = 32
 	}
 	affectedBlocks := make([]cube.Pos, 0, estimatedBlocks)
@@ -144,12 +125,12 @@ func (c ExplosionConfig) Explode(tx *world.Tx, src world.ExplosionSource) {
 				blockCache[current] = info
 			}
 			if info.flags&explosionBlockStopsRay != 0 {
-				// Completely stop the ray if the current block is not air and unbreakable.
+
 				break
 			}
 
 			pos = pos.Add(ray)
-			// Air offers no resistance to the ray, only blocks and liquids reduce its force beyond the step decay.
+
 			if info.flags&explosionBlockResists != 0 {
 				blastForce -= (info.resistance + 0.3) * 0.3
 			}
@@ -175,8 +156,7 @@ func (c ExplosionConfig) Explode(tx *world.Tx, src world.ExplosionSource) {
 		}
 		impact := (1 - e.Position().Sub(explosionPos).Len()/d) * c.exposure(tx, explosionPos, e)
 		if c.SuppressUnderwaterImpact && impact <= 0 {
-			// The blast never reached the entity. Skip the call entirely, as entities with a constant damage term,
-			// such as players, would otherwise still be hurt through the liquid that blocked it.
+
 			continue
 		}
 		explodable.Explode(src, impact)
@@ -191,7 +171,7 @@ func (c ExplosionConfig) Explode(tx *world.Tx, src world.ExplosionSource) {
 		if explodable, ok := bl.(Explodable); ok {
 			explodable.Explode(src, pos, tx)
 		} else if breakable, ok := bl.(Breakable); ok {
-			// Clear the block first so break handlers see the post-break world, this is required by things such as redstone updates.
+
 			tx.SetBlock(pos, nil, nil)
 			breakHandler := breakable.BreakInfo().BreakHandler
 			if breakHandler != nil {
@@ -220,7 +200,6 @@ func (c ExplosionConfig) Explode(tx *world.Tx, src world.ExplosionSource) {
 	tx.PlaySound(explosionPos, c.Sound)
 }
 
-// exposure returns the exposure of an explosion to an entity, used to calculate the impact of an explosion.
 func (c ExplosionConfig) exposure(tx *world.Tx, origin mgl64.Vec3, e world.Entity) float64 {
 	pos := e.Position()
 	box := e.H().Type().BBox(e).Translate(pos)
@@ -267,19 +246,14 @@ func (c ExplosionConfig) exposure(tx *world.Tx, origin mgl64.Vec3, e world.Entit
 	return misses / checks
 }
 
-// lerp returns the linear interpolation between a and b at t.
 func lerp(a, b, t float64) float64 {
 	return b + a*(t-b)
 }
 
-// removeDependents removes the blocks in the blast of an explosion that depended on the block at the position passed.
-// Neighbour updates only run at the end of a tick, so the other half of a block such as a door or a bed would still be
-// standing when the explosion reaches it and would drop a second item of its own.
 func removeDependents(pos cube.Pos, tx *world.Tx, blast map[cube.Pos]struct{}) {
 	pos.Neighbours(func(neighbour cube.Pos) {
 		if _, ok := blast[neighbour]; !ok {
-			// Blocks outside the blast are removed by the neighbour updates at the end of the tick, which drop no
-			// items of their own.
+
 			return
 		}
 		if ticker, ok := tx.Block(neighbour).(world.NeighbourUpdateTicker); ok {

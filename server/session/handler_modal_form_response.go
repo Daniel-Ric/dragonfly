@@ -9,14 +9,12 @@ import (
 	"sync/atomic"
 )
 
-// ModalFormResponseHandler handles the ModalFormResponse packet.
 type ModalFormResponseHandler struct {
 	mu        sync.Mutex
 	forms     map[uint32]form.Form
 	currentID atomic.Uint32
 }
 
-// Handle ...
 func (h *ModalFormResponseHandler) Handle(p packet.Packet, _ *Session, tx *world.Tx, c Controllable) error {
 	pk := p.(*packet.ModalFormResponse)
 
@@ -27,12 +25,11 @@ func (h *ModalFormResponseHandler) Handle(p packet.Packet, _ *Session, tx *world
 
 	resp, exists := pk.ResponseData.Value()
 	if !ok && !exists {
-		// Sometimes the client seems to send a second response with no data, which would cause the player to be kicked
-		// by the server. This should patch that.
+
 		return nil
 	}
 	if !exists || len(resp) == 0 {
-		// The form was cancelled: The cross in the top right corner was clicked.
+
 		resp = nil
 	}
 	if !ok {

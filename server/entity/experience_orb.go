@@ -9,11 +9,8 @@ import (
 	"slices"
 )
 
-// orbSplitSizes contains split sizes used for dropping experience orbs.
 var orbSplitSizes = []int{2477, 1237, 617, 307, 149, 73, 37, 17, 7, 3, 1}
 
-// NewExperienceOrbs takes in a position and an amount and automatically splits the amount into multiple orbs, returning
-// a slice of the created orbs.
 func NewExperienceOrbs(pos mgl64.Vec3, amount int) (orbs []*world.EntityHandle) {
 	for amount > 0 {
 		size := orbSplitSizes[slices.IndexFunc(orbSplitSizes, func(value int) bool {
@@ -26,7 +23,6 @@ func NewExperienceOrbs(pos mgl64.Vec3, amount int) (orbs []*world.EntityHandle) 
 	return
 }
 
-// NewExperienceOrb creates a new experience orb and returns it.
 func NewExperienceOrb(opts world.EntitySpawnOpts, xp int) *world.EntityHandle {
 	conf := experienceOrbConf
 	conf.Experience = xp
@@ -41,7 +37,6 @@ var experienceOrbConf = ExperienceOrbBehaviourConfig{
 	Drag:    0.02,
 }
 
-// ExperienceOrbType is a world.EntityType implementation for ExperienceOrb.
 var ExperienceOrbType experienceOrbType
 
 type experienceOrbType struct{}

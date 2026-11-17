@@ -9,17 +9,14 @@ import (
 	"github.com/sandertv/gophertunnel/minecraft/protocol"
 )
 
-// beaconInputSlot is the slot index of the input item in the beacon.
 const beaconInputSlot = 0x1b
 
-// handleBeaconPayment handles the selection of effects in a beacon and the removal of the item used to pay
-// for those effects.
 func (h *ItemStackRequestHandler) handleBeaconPayment(a *protocol.BeaconPaymentStackRequestAction, s *Session, tx *world.Tx) error {
 	slot := protocol.StackRequestSlotInfo{
 		Container: protocol.FullContainerName{ContainerID: protocol.ContainerBeaconPayment},
 		Slot:      beaconInputSlot,
 	}
-	// First check if there actually is a beacon opened.
+
 	if !s.containerOpened.Load() {
 		return fmt.Errorf("no beacon container opened")
 	}
@@ -29,13 +26,11 @@ func (h *ItemStackRequestHandler) handleBeaconPayment(a *protocol.BeaconPaymentS
 		return fmt.Errorf("no beacon container opened")
 	}
 
-	// Check if the item present in the beacon slot is valid.
 	payment, _ := h.itemInSlot(slot, s, tx)
 	if payable, ok := payment.Item().(item.BeaconPayment); !ok || !payable.PayableForBeacon() {
 		return fmt.Errorf("item %#v in beacon slot cannot be used as payment", payment)
 	}
 
-	// Check if the effects are valid and allowed for the beacon's level.
 	if !h.validBeaconEffect(a.PrimaryEffect, beacon) {
 		return fmt.Errorf("primary effect selected is not allowed: %v for level %v", a.PrimaryEffect, beacon.Level())
 	} else if !h.validBeaconEffect(a.SecondaryEffect, beacon) || (beacon.Level() < 4 && a.SecondaryEffect != 0) {
@@ -52,15 +47,11 @@ func (h *ItemStackRequestHandler) handleBeaconPayment(a *protocol.BeaconPaymentS
 	}
 	tx.SetBlock(pos, beacon, nil)
 
-	// The client will send a Destroy action after this action, but we can't rely on that because the client
-	// could just not send it.
-	// We just ignore the next Destroy action and set the item to air here.
 	h.setItemInSlot(slot, item.Stack{}, s, tx)
 	h.ignoreDestroy = true
 	return nil
 }
 
-// validBeaconEffect checks if the ID passed is a valid beacon effect.
 func (h *ItemStackRequestHandler) validBeaconEffect(id int32, beacon block.Beacon) bool {
 	switch id {
 	case 1, 3:

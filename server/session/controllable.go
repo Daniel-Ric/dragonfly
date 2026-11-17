@@ -19,9 +19,6 @@ import (
 	"golang.org/x/text/language"
 )
 
-// Controllable represents an entity that may be controlled by a Session. Generally, Controllable is
-// implemented in the form of a Player.
-// Methods in Controllable will be added as Session needs them in order to handle packets.
 type Controllable interface {
 	Name() string
 	world.Entity
@@ -114,14 +111,10 @@ type Controllable interface {
 	EnderChestInventory() *inventory.Inventory
 	MoveItemsToInventory()
 
-	// UUID returns the UUID of the controllable. It must be unique for all controllable entities present in
-	// the server.
 	UUID() uuid.UUID
-	// XUID returns the XBOX Live User ID of the controllable. Every controllable must have one of these if
-	// they are authenticated via XBOX Live, as they must be connected to an XBOX Live account.
+
 	XUID() string
-	// Skin returns the skin of the controllable. Each controllable must have a skin, as it defines how the
-	// entity looks in the world.
+
 	Skin() skin.Skin
 	SetSkin(skin.Skin)
 

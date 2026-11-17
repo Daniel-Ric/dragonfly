@@ -12,24 +12,14 @@ import (
 	"github.com/df-mc/goleveldb/leveldb/opt"
 )
 
-// Config holds the optional parameters of a DB.
 type Config struct {
-	// Log is the Logger that will be used to log errors and debug messages to.
-	// If set to nil, Log is set to slog.Default().
 	Log *slog.Logger
-	// LDBOptions holds LevelDB specific default options, such as the block size
-	// or compression used in the database.
+
 	LDBOptions *opt.Options
 
-	// Blocks is the BlockRegistry used for chunk decoding/encoding. If nil, world.DefaultBlockRegistry is used.
-	// When using a non-default registry, pass the same registry used by the World.
 	Blocks world.BlockRegistry
 }
 
-// Open creates a new DB reading and writing from/to files under the path
-// passed. If a world is present at the path, Open will parse its data and
-// initialise the world with it. If the data cannot be parsed, an error is
-// returned.
 func (conf Config) Open(dir string) (*DB, error) {
 	if conf.Log == nil {
 		conf.Log = slog.Default()
@@ -37,17 +27,27 @@ func (conf Config) Open(dir string) (*DB, error) {
 	conf.Log = conf.Log.With("provider", "mcdb")
 	if conf.LDBOptions == nil {
 		conf.LDBOptions = new(opt.Options)
+	} else {
+		options := *conf.LDBOptions
+		conf.LDBOptions = &options
 	}
 	if conf.LDBOptions.BlockSize == 0 {
 		conf.LDBOptions.BlockSize = 16 * opt.KiB
 	}
 
-	_ = os.MkdirAll(filepath.Join(dir, "db"), 0777)
+	if !conf.LDBOptions.ReadOnly {
+		if err := os.MkdirAll(filepath.Join(dir, "db"), 0777); err != nil {
+			return nil, err
+		}
+	}
 
 	db := &DB{conf: conf, dir: dir, ldat: &leveldat.Data{}}
 	db.SetBlockRegistry(conf.Blocks)
 	if _, err := os.Stat(filepath.Join(dir, "level.dat")); os.IsNotExist(err) {
-		// A level.dat was not currently present for the world.
+		if conf.LDBOptions.ReadOnly {
+			return nil, fmt.Errorf("open db: level.dat is missing in a read-only world")
+		}
+
 		db.ldat.FillDefault()
 	} else {
 		ldat, err := leveldat.ReadFile(filepath.Join(dir, "level.dat"))
@@ -58,7 +58,7 @@ func (conf Config) Open(dir string) (*DB, error) {
 		if ver != leveldat.Version && ver >= 10 {
 			return nil, fmt.Errorf("open db: level.dat version %v is unsupported", ver)
 		}
-		if err = ldat.Unmarshal(db.ldat); err != nil {
+		if err = db.decodeMetadata(ldat); err != nil {
 			return nil, fmt.Errorf("open db: unmarshal level.dat: %w", err)
 		}
 	}

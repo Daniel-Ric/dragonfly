@@ -6,8 +6,6 @@ import (
 	"strings"
 )
 
-// Components returns all the components of the given custom item. If the item has no components, a nil map and false
-// are returned.
 func Components(it world.CustomItem) map[string]any {
 	category := it.Category()
 	identifier, _ := it.EncodeItem()
@@ -65,8 +63,7 @@ func Components(it world.CustomItem) map[string]any {
 		builder.AddProperty("allow_off_hand", x.OffHand())
 	}
 	if x, ok := it.(item.Throwable); ok {
-		// The data in minecraft:projectile is only used by vanilla server-side, but we must send at least an empty map
-		// so the client will play the throwing animation.
+
 		builder.AddComponent("minecraft:projectile", map[string]any{})
 		builder.AddComponent("minecraft:throwable", map[string]any{
 			"do_swing_animation": x.SwingAnimation(),

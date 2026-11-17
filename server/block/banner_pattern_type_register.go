@@ -5,7 +5,6 @@ var (
 	bannerPatternIDs  = map[BannerPatternType]string{}
 )
 
-// init initialises all default banner patterns to the registry.
 func init() {
 	registerBannerPattern("bo", BorderBannerPattern())
 	registerBannerPattern("bri", BricksBannerPattern())
@@ -51,20 +50,16 @@ func init() {
 	registerBannerPattern("gus", GusterBannerPattern())
 }
 
-// registerBannerPattern registers a banner pattern with the ID passed.
 func registerBannerPattern(id string, pattern BannerPatternType) {
 	bannerPatternsMap[id] = pattern
 	bannerPatternIDs[pattern] = id
 }
 
-// BannerPatternByID returns a banner pattern by the ID it was registered with. Second return value describes whether
-// a banner pattern with the ID was found.
 func BannerPatternByID(id string) (BannerPatternType, bool) {
 	b, ok := bannerPatternsMap[id]
 	return b, ok
 }
 
-// bannerPatternID returns the ID a banner pattern was registered with.
 func bannerPatternID(pattern BannerPatternType) string {
 	id, ok := bannerPatternIDs[pattern]
 	if !ok {

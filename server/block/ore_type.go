@@ -1,33 +1,27 @@
 package block
 
-// OreType represents a variant of ore blocks.
 type OreType struct {
 	ore
 }
 
-// StoneOre returns the stone ore variant.
 func StoneOre() OreType {
 	return OreType{0}
 }
 
-// DeepslateOre returns the deepslate ore variant.
 func DeepslateOre() OreType {
 	return OreType{1}
 }
 
-// OreTypes returns a list of all ore types
 func OreTypes() []OreType {
 	return []OreType{StoneOre(), DeepslateOre()}
 }
 
 type ore uint8
 
-// Uint8 returns the ore as a uint8.
 func (o ore) Uint8() uint8 {
 	return uint8(o)
 }
 
-// Name ...
 func (o ore) Name() string {
 	switch o {
 	case 0:
@@ -38,7 +32,6 @@ func (o ore) Name() string {
 	panic("unknown ore type")
 }
 
-// String ...
 func (o ore) String() string {
 	switch o {
 	case 0:
@@ -49,7 +42,6 @@ func (o ore) String() string {
 	panic("unknown ore type")
 }
 
-// Prefix ...
 func (o ore) Prefix() string {
 	switch o {
 	case 0:
@@ -60,7 +52,6 @@ func (o ore) Prefix() string {
 	panic("unknown ore type")
 }
 
-// Hardness ...
 func (o ore) Hardness() float64 {
 	switch o {
 	case 0:

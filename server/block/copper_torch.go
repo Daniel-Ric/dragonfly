@@ -7,26 +7,21 @@ import (
 	"github.com/go-gl/mathgl/mgl64"
 )
 
-// CopperTorch are non-solid blocks that emit light.
 type CopperTorch struct {
 	transparent
 	empty
 
-	// Facing is the direction from the torch to the block.
 	Facing cube.Face
 }
 
-// BreakInfo ...
 func (t CopperTorch) BreakInfo() BreakInfo {
 	return newBreakInfo(0, alwaysHarvestable, nothingEffective, oneOf(t))
 }
 
-// LightEmissionLevel ...
 func (t CopperTorch) LightEmissionLevel() uint8 {
 	return 14
 }
 
-// UseOnBlock ...
 func (t CopperTorch) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *world.Tx, user item.User, ctx *item.UseContext) bool {
 	pos, face, used := firstReplaceable(tx, pos, face, t)
 	if !used {
@@ -54,24 +49,20 @@ func (t CopperTorch) UseOnBlock(pos cube.Pos, face cube.Face, _ mgl64.Vec3, tx *
 	return placed(ctx)
 }
 
-// NeighbourUpdateTick ...
 func (t CopperTorch) NeighbourUpdateTick(pos, _ cube.Pos, tx *world.Tx) {
 	if !tx.Block(pos.Side(t.Facing)).Model().FaceSolid(pos.Side(t.Facing), t.Facing.Opposite(), tx) {
 		breakBlock(t, pos, tx)
 	}
 }
 
-// HasLiquidDrops ...
 func (t CopperTorch) HasLiquidDrops() bool {
 	return true
 }
 
-// EncodeItem ...
 func (t CopperTorch) EncodeItem() (name string, meta int16) {
 	return "minecraft:copper_torch", 0
 }
 
-// EncodeBlock ...
 func (t CopperTorch) EncodeBlock() (name string, properties map[string]any) {
 	var face string
 	switch t.Facing {
@@ -86,7 +77,6 @@ func (t CopperTorch) EncodeBlock() (name string, properties map[string]any) {
 	return "minecraft:copper_torch", map[string]any{"torch_facing_direction": face}
 }
 
-// allTorches ...
 func allCopperTorches() (torch []world.Block) {
 	for _, face := range cube.Faces() {
 		if face == cube.FaceUp {

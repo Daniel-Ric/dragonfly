@@ -9,7 +9,7 @@ import (
 	"net"
 	"slices"
 	"time"
-	_ "unsafe" // Imported for compiler directives.
+	_ "unsafe"
 
 	"github.com/df-mc/dragonfly/server/block"
 	"github.com/df-mc/dragonfly/server/entity"
@@ -33,8 +33,6 @@ import (
 	"github.com/sandertv/gophertunnel/minecraft/protocol/packet"
 )
 
-// StopShowingEntity stops showing a world.Entity to the Session. It will be completely invisible until a call to
-// StartShowingEntity is made.
 func (s *Session) StopShowingEntity(e world.Entity) {
 	s.entityMutex.Lock()
 	_, ok := s.hiddenEntities[e.H().UUID()]
@@ -48,7 +46,6 @@ func (s *Session) StopShowingEntity(e world.Entity) {
 	}
 }
 
-// StartShowingEntity starts showing a world.Entity to the Session that was previously hidden using StopShowingEntity.
 func (s *Session) StartShowingEntity(e world.Entity) {
 	s.entityMutex.Lock()
 	_, ok := s.hiddenEntities[e.H().UUID()]
@@ -65,7 +62,6 @@ func (s *Session) StartShowingEntity(e world.Entity) {
 	}
 }
 
-// closeCurrentContainer closes the container the player might currently have open.
 func (s *Session) closeCurrentContainer(tx *world.Tx, clientRequested bool) {
 	if !s.closeWindow(clientRequested) {
 		return
@@ -80,7 +76,6 @@ func (s *Session) closeCurrentContainer(tx *world.Tx, clientRequested bool) {
 	}
 }
 
-// SendRespawn spawns the Controllable entity of the session client-side in the world, provided it has died.
 func (s *Session) SendRespawn(pos mgl64.Vec3, c Controllable) {
 	s.writePacket(&packet.Respawn{
 		Position:        vec64To32(pos.Add(entityOffset(c))),
@@ -89,8 +84,6 @@ func (s *Session) SendRespawn(pos mgl64.Vec3, c Controllable) {
 	})
 }
 
-// SendPlayerSpawn updates the player's spawn point on the client-side. There is currently little reason
-// to do so other than to prevent the client-side "Respawn point set" message when sleeping in a bed.
 func (s *Session) SendPlayerSpawn(pos mgl64.Vec3) {
 	blockPos := protocol.BlockPos{int32(pos[0]), int32(pos[1]), int32(pos[2])}
 	s.writePacket(&packet.SetSpawnPosition{
@@ -101,7 +94,6 @@ func (s *Session) SendPlayerSpawn(pos mgl64.Vec3) {
 	})
 }
 
-// sendBiomes sends all the vanilla biomes to the session.
 func (s *Session) sendBiomes() {
 	definitions, stringList := world.BiomeDefinitions()
 	s.writePacket(&packet.BiomeDefinitionList{
@@ -110,7 +102,6 @@ func (s *Session) sendBiomes() {
 	})
 }
 
-// sendRecipes sends the current crafting recipes to the session.
 func (s *Session) sendRecipes() {
 	var (
 		shapedRecipes            []protocol.ShapedRecipe
@@ -223,7 +214,6 @@ func (s *Session) sendRecipes() {
 	})
 }
 
-// sendArmourTrimData sends the armour trim data.
 func (s *Session) sendArmourTrimData() {
 	var trimPatterns []protocol.TrimPattern
 	var trimMaterials []protocol.TrimMaterial
@@ -254,7 +244,6 @@ func (s *Session) sendArmourTrimData() {
 	s.writePacket(&packet.TrimData{Patterns: trimPatterns, Materials: trimMaterials})
 }
 
-// sendInv sends the inventory passed to the client with the window ID.
 func (s *Session) sendInv(inv *inventory.Inventory, windowID uint32) {
 	pk := &packet.InventoryContent{
 		WindowID: windowID,
@@ -266,7 +255,6 @@ func (s *Session) sendInv(inv *inventory.Inventory, windowID uint32) {
 	s.writePacket(pk)
 }
 
-// sendItem sends the item stack passed to the client with the window ID and slot passed.
 func (s *Session) sendItem(item item.Stack, slot int, windowID uint32) {
 	s.writePacket(&packet.InventorySlot{
 		WindowID: windowID,
@@ -283,26 +271,22 @@ const (
 	craftingResult          = 50
 )
 
-// smelter is an interface representing a block used to smelt items.
 type smelter interface {
-	// ResetExperience resets the collected experience of the smelter, and returns the amount of experience that was reset.
 	ResetExperience() int
 }
 
-// invByID attempts to return an inventory by the ID passed. If found, the inventory is returned and the bool
-// returned is true.
 func (s *Session) invByID(id int32, tx *world.Tx) (*inventory.Inventory, bool) {
 	switch id {
 	case protocol.ContainerCraftingInput, protocol.ContainerCreatedOutput, protocol.ContainerCursor:
-		// UI inventory.
+
 		return s.ui, true
 	case protocol.ContainerHotBar, protocol.ContainerInventory, protocol.ContainerCombinedHotBarAndInventory:
-		// Hotbar 'inventory', rest of inventory, inventory when container is opened.
+
 		return s.inv, true
 	case protocol.ContainerOffhand:
 		return s.offHand, true
 	case protocol.ContainerArmor:
-		// Armour inventory.
+
 		return s.armour.Inventory(), true
 	default:
 		if !s.containerOpened.Load() {
@@ -361,8 +345,6 @@ func (s *Session) invByID(id int32, tx *world.Tx) (*inventory.Inventory, bool) {
 	return nil, false
 }
 
-// Disconnect disconnects the client and ultimately closes the session. If the message passed is non-empty,
-// it will be shown to the client.
 func (s *Session) Disconnect(message string) {
 	if s != Nop {
 		_ = s.conn.WritePacket(&packet.Disconnect{
@@ -373,7 +355,6 @@ func (s *Session) Disconnect(message string) {
 	}
 }
 
-// SendSpeed sends the speed of the player in an UpdateAttributes packet, so that it is updated client-side.
 func (s *Session) SendSpeed(speed float64) {
 	s.writePacket(&packet.UpdateAttributes{
 		EntityRuntimeID: selfEntityRuntimeID,
@@ -389,7 +370,6 @@ func (s *Session) SendSpeed(speed float64) {
 	})
 }
 
-// SendFood ...
 func (s *Session) SendFood(food int, saturation, exhaustion float64) {
 	s.writePacket(&packet.UpdateAttributes{
 		EntityRuntimeID: selfEntityRuntimeID,
@@ -424,8 +404,6 @@ func (s *Session) SendFood(food int, saturation, exhaustion float64) {
 	})
 }
 
-// SendDialogue sends an NPC dialogue to the client of the connection. The Submit method of the dialogue is
-// called when the client interacts with a button in the dialogue.
 func (s *Session) SendDialogue(d dialogue.Dialogue, e world.Entity) {
 	b, _ := json.Marshal(d)
 
@@ -468,8 +446,6 @@ func (s *Session) CloseDialogue() {
 	h.entityRuntimeID = 0
 }
 
-// SendForm sends a form to the client of the connection. The Submit method of the form is called when the
-// client submits the form.
 func (s *Session) SendForm(f form.Form) {
 	b, _ := json.Marshal(f)
 
@@ -493,13 +469,10 @@ func (s *Session) SendForm(f form.Form) {
 	})
 }
 
-// CloseForm closes any forms that the player currently has open. If the player has no forms open, nothing
-// happens.
 func (s *Session) CloseForm() {
 	s.writePacket(&packet.ClientBoundCloseForm{})
 }
 
-// Transfer transfers the player to a server with the IP and port passed.
 func (s *Session) Transfer(ip net.IP, port int) {
 	s.writePacket(&packet.Transfer{
 		Address: ip.String(),
@@ -507,8 +480,6 @@ func (s *Session) Transfer(ip net.IP, port int) {
 	})
 }
 
-// SendGameMode sends the game mode of the Controllable entity of the session to the client. It makes sure the right
-// flags are set to create the full game mode.
 func (s *Session) SendGameMode(c Controllable) {
 	if s == Nop {
 		return
@@ -517,7 +488,6 @@ func (s *Session) SendGameMode(c Controllable) {
 	s.SendAbilities(c)
 }
 
-// SendAbilities sends the abilities of the Controllable entity of the session to the client.
 func (s *Session) SendAbilities(c Controllable) {
 	mode, abilities := c.GameMode(), uint32(0)
 	if mode.AllowsFlying() {
@@ -529,8 +499,7 @@ func (s *Session) SendAbilities(c Controllable) {
 	if !mode.HasCollision() {
 		abilities |= protocol.AbilityNoClip
 		defer c.StartFlying()
-		// If the client is currently on the ground and turned to spectator mode, it will be unable to sprint during
-		// flight. In order to allow this, we force the client to be flying through a MovePlayer packet.
+
 		s.ViewEntityTeleport(c, c.Position())
 	}
 	if !mode.AllowsTakingDamage() {
@@ -570,8 +539,6 @@ func (s *Session) SendAbilities(c Controllable) {
 	s.writePacket(pk)
 }
 
-// spectatorAbilityLayer is the ability layer sent on top of the base layer of a player in spectator mode. It keeps
-// the player flying and passing through blocks, while preventing it from stopping flight or interacting with the world.
 var spectatorAbilityLayer = protocol.AbilityLayer{
 	Type: protocol.AbilityLayerTypeSpectator,
 	Abilities: protocol.AbilityBuild | protocol.AbilityMine | protocol.AbilityDoorsAndSwitches | protocol.AbilityOpenContainers |
@@ -580,7 +547,6 @@ var spectatorAbilityLayer = protocol.AbilityLayer{
 	Values: protocol.AbilityInvulnerable | protocol.AbilityFlying | protocol.AbilityNoClip,
 }
 
-// SendHealth sends the health and max health to the player.
 func (s *Session) SendHealth(health, max, absorption float64) {
 	s.writePacket(&packet.UpdateAttributes{
 		EntityRuntimeID: selfEntityRuntimeID,
@@ -603,7 +569,6 @@ func (s *Session) SendHealth(health, max, absorption float64) {
 	})
 }
 
-// SendEffect sends an effects passed to the player.
 func (s *Session) SendEffect(e effect.Effect) {
 	s.SendEffectRemoval(e.Type())
 	id, _ := effect.ID(e.Type())
@@ -622,7 +587,6 @@ func (s *Session) SendEffect(e effect.Effect) {
 	})
 }
 
-// SendEffectRemoval sends the removal of an effect passed.
 func (s *Session) SendEffectRemoval(e effect.Type) {
 	id, ok := effect.ID(e)
 	if !ok {
@@ -635,26 +599,20 @@ func (s *Session) SendEffectRemoval(e effect.Type) {
 	})
 }
 
-// SendGameRules sends all the provided game rules to the player. Once sent, they will be immediately updated
-// on the client if they are valid.
 func (s *Session) sendGameRules(gameRules []protocol.GameRule) {
 	s.writePacket(&packet.GameRulesChanged{GameRules: gameRules})
 }
 
-// EnableCoordinates will either enable or disable coordinates for the player depending on the value given.
 func (s *Session) EnableCoordinates(enable bool) {
-	//noinspection SpellCheckingInspection
+
 	s.sendGameRules([]protocol.GameRule{{Name: "showcoordinates", Value: enable}})
 }
 
-// EnableInstantRespawn will either enable or disable instant respawn for the player depending on the value given.
 func (s *Session) EnableInstantRespawn(enable bool) {
-	//noinspection SpellCheckingInspection
+
 	s.sendGameRules([]protocol.GameRule{{Name: "doimmediaterespawn", Value: enable}})
 }
 
-// HandleInventories starts handling the inventories of the Controllable entity of the session. It sends packets when
-// slots in the inventory are changed.
 func (s *Session) HandleInventories(tx *world.Tx, c Controllable, inv, offHand, enderChest, ui *inventory.Inventory, armour *inventory.Armour, heldSlot *uint32) {
 	s.inv = inv
 	s.inv.SlotFunc(s.broadcastInvFunc(tx, c))
@@ -714,7 +672,7 @@ func (s *Session) broadcastArmourFunc(tx *world.Tx, c Controllable) inventory.Sl
 			s.sendItem(after, slot, protocol.WindowIDArmour)
 		}
 		if before.Comparable(after) && before.Empty() == after.Empty() {
-			// Only send armour if the item type actually changed.
+
 			return
 		}
 		for _, viewer := range tx.Viewers(c.Position()) {
@@ -727,8 +685,6 @@ func (s *Session) broadcastArmourFunc(tx *world.Tx, c Controllable) inventory.Sl
 	}
 }
 
-// uiInventoryFunc handles an update to the UI inventory, used for updating enchantment options and possibly more
-// in the future.
 func (s *Session) uiInventoryFunc(tx *world.Tx, c Controllable) inventory.SlotFunc {
 	return func(slot int, _, after item.Stack) {
 		if slot == enchantingInputSlot && s.containerOpened.Load() {
@@ -741,7 +697,6 @@ func (s *Session) uiInventoryFunc(tx *world.Tx, c Controllable) inventory.SlotFu
 	}
 }
 
-// SendHeldSlot sends the currently held hotbar slot.
 func (s *Session) SendHeldSlot(slot int, c Controllable, force bool) {
 	if s.changingSlot.Load() && !force {
 		return
@@ -755,9 +710,6 @@ func (s *Session) SendHeldSlot(slot int, c Controllable, force bool) {
 	})
 }
 
-// VerifyAndSetHeldSlot verifies if the slot passed is a valid hotbar slot and
-// if the expected item.Stack is in it. Afterwards, it changes the held slot
-// of the player.
 func (s *Session) VerifyAndSetHeldSlot(slot int, expected item.Stack, c Controllable) error {
 	if err := s.VerifySlot(slot, expected); err != nil {
 		return err
@@ -767,29 +719,22 @@ func (s *Session) VerifyAndSetHeldSlot(slot int, expected item.Stack, c Controll
 	return c.SetHeldSlot(slot)
 }
 
-// VerifySlot verifies if the slot passed is a valid hotbar slot and if the
-// expected item.Stack is in it.
 func (s *Session) VerifySlot(slot int, expected item.Stack) error {
-	// The slot that the player might have selected must be within the hotbar:
-	// The held item cannot be in a different place in the inventory.
+
 	if slot < 0 || slot > 8 {
 		return fmt.Errorf("slot exceeds hotbar range 0-8: slot is %v", slot)
 	}
 	clientSideItem := expected
 	actual, _ := s.inv.Item(slot)
 
-	// The item the client claims to have must be identical to the one we have
-	// registered server-side.
 	if !clientSideItem.Equal(actual) {
 		s.sendItem(actual, slot, protocol.WindowIDInventory)
-		// Only ever debug these as they are frequent and expected to happen
-		// whenever client and server get out of sync.
+
 		s.conf.Log.Debug("verify slot: client-side item was not equal to server-side item", "client-held", clientSideItem.String(), "server-held", actual.String())
 	}
 	return nil
 }
 
-// SendExperience sends the experience level and progress from the given experience manager to the player.
 func (s *Session) SendExperience(level int, progress float64) {
 	s.writePacket(&packet.UpdateAttributes{
 		EntityRuntimeID: selfEntityRuntimeID,
@@ -814,7 +759,6 @@ func (s *Session) SendExperience(level int, progress float64) {
 	})
 }
 
-// SendChargeItemComplete sends a packet to indicate that the item charging process has been completed.
 func (s *Session) SendChargeItemComplete() {
 	s.writePacket(&packet.ActorEvent{
 		EntityRuntimeID: selfEntityRuntimeID,
@@ -822,8 +766,6 @@ func (s *Session) SendChargeItemComplete() {
 	})
 }
 
-// ShowHudElement shows a HUD element to the player if it is not already shown. If the element is waiting to
-// be hidden, it will be removed from the updates and remain visible to the player.
 func (s *Session) ShowHudElement(e hud.Element) {
 	s.hudMu.Lock()
 	defer s.hudMu.Unlock()
@@ -835,8 +777,6 @@ func (s *Session) ShowHudElement(e hud.Element) {
 	}
 }
 
-// HideHudElement hides a HUD element from the player if it is not already hidden. If the element is waiting
-// to be shown, it will be removed from the updates and remain hidden from the player.
 func (s *Session) HideHudElement(e hud.Element) {
 	s.hudMu.Lock()
 	defer s.hudMu.Unlock()
@@ -848,7 +788,6 @@ func (s *Session) HideHudElement(e hud.Element) {
 	}
 }
 
-// HudElementHidden checks if a HUD element is currently hidden from the player.
 func (s *Session) HudElementHidden(e hud.Element) bool {
 	s.hudMu.RLock()
 	defer s.hudMu.RUnlock()
@@ -860,8 +799,6 @@ func (s *Session) HudElementHidden(e hud.Element) bool {
 	return ok && !vis
 }
 
-// SendHudUpdates sends any pending HUD updates to the player. The updates are batched to reduce the number
-// of packets being sent. Up to 2 packets will be sent, one for showing elements and one for hiding elements.
 func (s *Session) SendHudUpdates() {
 	s.hudMu.Lock()
 	if len(s.hudUpdates) == 0 {
@@ -889,8 +826,6 @@ func (s *Session) SendHudUpdates() {
 	}
 }
 
-// AddDebugShape adds a debug shape to be rendered to the player. If the shape already exists, it will be
-// updated with the new information.
 func (s *Session) AddDebugShape(shape debug.Shape) {
 	if s == Nop {
 		return
@@ -898,7 +833,6 @@ func (s *Session) AddDebugShape(shape debug.Shape) {
 	s.queueDebugShapeUpdate(debugShapeUpdate{id: shape.ShapeID(), shape: shape})
 }
 
-// RemoveDebugShape removes a debug shape from the player by its unique identifier.
 func (s *Session) RemoveDebugShape(shape debug.Shape) {
 	if s == Nop {
 		return
@@ -906,7 +840,6 @@ func (s *Session) RemoveDebugShape(shape debug.Shape) {
 	s.queueDebugShapeUpdate(debugShapeUpdate{id: shape.ShapeID()})
 }
 
-// VisibleDebugShapes returns a slice of all debug shapes that are currently being shown to the player.
 func (s *Session) VisibleDebugShapes() []debug.Shape {
 	s.debugShapesMu.RLock()
 	defer s.debugShapesMu.RUnlock()
@@ -914,8 +847,6 @@ func (s *Session) VisibleDebugShapes() []debug.Shape {
 	return slices.Collect(maps.Values(s.debugShapes))
 }
 
-// RemoveAllDebugShapes removes all rendered debug shapes from the player, as well as any shapes that have
-// not yet been rendered.
 func (s *Session) RemoveAllDebugShapes() {
 	if s == Nop {
 		return
@@ -929,8 +860,6 @@ func (s *Session) RemoveAllDebugShapes() {
 	}
 }
 
-// SendDebugShapes sends any pending additions/removals of debug shapes to the player. Shapes should be sent
-// every tick to allow for batching and time-efficient updates.
 func (s *Session) SendDebugShapes(dim world.Dimension) {
 	s.debugShapesMu.Lock()
 	updates := s.debugShapeUpdates
@@ -959,37 +888,30 @@ func (s *Session) SendDebugShapes(dim world.Dimension) {
 	s.writePacket(&packet.PrimitiveShapes{Shapes: shapes})
 }
 
-// LockInput applies an input lock to the player, disabling the specified input. If the lock is already
-// applied, this is a no-op.
 func (s *Session) LockInput(l input.Lock) {
 	s.inputLocksMu.Lock()
 	defer s.inputLocksMu.Unlock()
 	s.inputLocks |= l.Uint32()
 }
 
-// UnlockInput removes an input lock from the player, re-enabling the specified input. If the lock is not
-// currently applied, this is a no-op.
 func (s *Session) UnlockInput(l input.Lock) {
 	s.inputLocksMu.Lock()
 	defer s.inputLocksMu.Unlock()
 	s.inputLocks &^= l.Uint32()
 }
 
-// ClearInputLocks removes all input locks from the player, re-enabling all inputs.
 func (s *Session) ClearInputLocks() {
 	s.inputLocksMu.Lock()
 	defer s.inputLocksMu.Unlock()
 	s.inputLocks = 0
 }
 
-// InputLocked checks if a specific input lock is currently applied to the player.
 func (s *Session) InputLocked(l input.Lock) bool {
 	s.inputLocksMu.RLock()
 	defer s.inputLocksMu.RUnlock()
 	return s.inputLocks&l.Uint32() != 0
 }
 
-// SendInputLocks sends the current input lock state to the client.
 func (s *Session) SendInputLocks() {
 	s.inputLocksMu.RLock()
 	defer s.inputLocksMu.RUnlock()
@@ -998,15 +920,12 @@ func (s *Session) SendInputLocks() {
 	})
 }
 
-// queueDebugShapeUpdate queues a debug shape mutation to be applied the next time debug shapes are sent.
 func (s *Session) queueDebugShapeUpdate(update debugShapeUpdate) {
 	s.debugShapesMu.Lock()
 	defer s.debugShapesMu.Unlock()
 	s.debugShapeUpdates = append(s.debugShapeUpdates, update)
 }
 
-// valueOrDefault returns the value passed if it is not the zero value of the type T, otherwise it returns
-// the default value provided.
 func valueOrDefault[T comparable](v, def T) T {
 	var zero T
 	if v == zero {
@@ -1015,7 +934,6 @@ func valueOrDefault[T comparable](v, def T) T {
 	return v
 }
 
-// stackFromItem converts an item.Stack to its network ItemStack representation.
 func stackFromItem(br world.BlockRegistry, it item.Stack) protocol.ItemStack {
 	if it.Empty() {
 		return protocol.ItemStack{}
@@ -1039,22 +957,19 @@ func stackFromItem(br world.BlockRegistry, it item.Stack) protocol.ItemStack {
 	}
 }
 
-// stackToItem converts a network ItemStack representation back to an item.Stack.
 func stackToItem(br world.BlockRegistry, it protocol.ItemStack) item.Stack {
 	t, ok := world.ItemByRuntimeID(it.NetworkID, int16(it.MetadataValue))
 	if !ok {
 		t = block.Air{}
 	}
 	if it.BlockRuntimeID > 0 {
-		// It shouldn't matter if it (for whatever reason) wasn't able to get the block runtime ID,
-		// since on the next line, we assert that the block is an item. If it didn't succeed, it'll
-		// return air anyway.
+
 		b, _ := br.BlockByRuntimeID(uint32(it.BlockRuntimeID))
 		if t, ok = b.(world.Item); !ok {
 			t = block.Air{}
 		}
 	}
-	//noinspection SpellCheckingInspection
+
 	if nbter, ok := t.(world.NBTer); ok && len(it.NBTData) != 0 {
 		t = nbter.DecodeNBT(it.NBTData).(world.Item)
 	}
@@ -1062,7 +977,6 @@ func stackToItem(br world.BlockRegistry, it protocol.ItemStack) item.Stack {
 	return item.ReadNBT(it.NBTData, &s)
 }
 
-// instanceFromItem converts an item.Stack to its network ItemInstance representation.
 func instanceFromItem(br world.BlockRegistry, it item.Stack) protocol.ItemInstance {
 	return protocol.ItemInstance{
 		StackNetworkID: item_id(it),
@@ -1070,7 +984,6 @@ func instanceFromItem(br world.BlockRegistry, it item.Stack) protocol.ItemInstan
 	}
 }
 
-// stacksToRecipeStacks converts a list of item.Stacks to their protocol representation with damage stripped for recipes.
 func stacksToRecipeStacks(br world.BlockRegistry, inputs []item.Stack) []protocol.ItemStack {
 	items := make([]protocol.ItemStack, 0, len(inputs))
 	for _, i := range inputs {
@@ -1079,7 +992,6 @@ func stacksToRecipeStacks(br world.BlockRegistry, inputs []item.Stack) []protoco
 	return items
 }
 
-// stacksToIngredientItems converts a list of item.Stacks to recipe ingredient items used over the network.
 func stacksToIngredientItems(_ world.BlockRegistry, inputs []recipe.Item) []protocol.ItemDescriptorCount {
 	items := make([]protocol.ItemDescriptorCount, 0, len(inputs))
 	for _, i := range inputs {
@@ -1092,7 +1004,7 @@ func stacksToIngredientItems(_ world.BlockRegistry, inputs []recipe.Item) []prot
 			}
 			name, meta := i.Item().EncodeItem()
 			if _, ok := i.Value("variants"); ok {
-				meta = math.MaxInt16 // Used to indicate that the item has multiple selectable variants.
+				meta = math.MaxInt16
 			}
 			d = &protocol.DefaultItemDescriptor{
 				Name:          name,
@@ -1109,7 +1021,6 @@ func stacksToIngredientItems(_ world.BlockRegistry, inputs []recipe.Item) []prot
 	return items
 }
 
-// creativeContent returns all creative groups, and creative inventory items as protocol item stacks.
 func creativeContent(br world.BlockRegistry) ([]protocol.CreativeGroup, []protocol.CreativeItem) {
 	groups := make([]protocol.CreativeGroup, 0, len(creative.Groups()))
 	for _, group := range creative.Groups() {
@@ -1137,13 +1048,11 @@ func creativeContent(br world.BlockRegistry) ([]protocol.CreativeGroup, []protoc
 	return groups, it
 }
 
-// deleteDamage strips the damage from a protocol item.
 func deleteDamage(st protocol.ItemStack) protocol.ItemStack {
 	delete(st.NBTData, "Damage")
 	return st
 }
 
-// protocolToSkin converts protocol.Skin to skin.Skin.
 func protocolToSkin(sk protocol.Skin) (s skin.Skin, err error) {
 	if sk.SkinID == "" {
 		return skin.Skin{}, fmt.Errorf("SkinID must not be an empty string")
@@ -1189,7 +1098,6 @@ func protocolToSkin(sk protocol.Skin) (s skin.Skin, err error) {
 	return
 }
 
-// shapeAttachedEntityRuntimeID returns the runtime ID of the entity attached to a debug shape.
 func (s *Session) shapeAttachedEntityRuntimeID(shape debug.Shape) uint64 {
 	var handle *world.EntityHandle
 	switch shape := shape.(type) {
@@ -1220,8 +1128,6 @@ func (s *Session) shapeAttachedEntityRuntimeID(shape debug.Shape) uint64 {
 	return s.handleRuntimeID(handle)
 }
 
-// debugShapeMaxDistance returns the distance beyond which the client stops drawing a debug shape. Every shape
-// carries one, but it is a field rather than a method, so each type has to be named.
 func debugShapeMaxDistance(shape debug.Shape) float64 {
 	switch shape := shape.(type) {
 	case *debug.Arrow:
@@ -1248,8 +1154,6 @@ func debugShapeMaxDistance(shape debug.Shape) float64 {
 	return 0
 }
 
-// debugShapeToProtocol converts a debug shape to its protocol representation. It also provides defaults
-// for some fields such as colour, scale and other per-shape properties.
 func debugShapeToProtocol(shape debug.Shape, dim world.Dimension, attachedEntityID uint64) protocol.PrimitiveShape {
 	dimID, _ := world.DimensionID(dim)
 	ps := protocol.PrimitiveShape{
@@ -1370,7 +1274,6 @@ func debugShapeToProtocol(shape debug.Shape, dim world.Dimension, attachedEntity
 	return ps
 }
 
-// gameTypeFromMode returns the game type ID from the game mode passed.
 func gameTypeFromMode(mode world.GameMode) int32 {
 	if mode == world.GameModeSpectator {
 		return packet.GameTypeSpectator
@@ -1381,10 +1284,5 @@ func gameTypeFromMode(mode world.GameMode) int32 {
 	return packet.GameTypeSurvival
 }
 
-// The following functions use the go:linkname directive in order to make sure the item.byID and item.toID
-// functions do not need to be exported.
-
-// noinspection ALL
-//
 //go:linkname item_id github.com/df-mc/dragonfly/server/item.id
 func item_id(s item.Stack) int32

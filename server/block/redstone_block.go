@@ -7,8 +7,6 @@ import (
 	"github.com/go-gl/mathgl/mgl64"
 )
 
-// RedstoneBlock is a mineral block equivalent to nine redstone dust.
-// It acts as a permanently powered redstone power source that can be pushed by pistons.
 type RedstoneBlock struct {
 	solid
 }
@@ -38,8 +36,6 @@ func (RedstoneBlock) RedstonePower(cube.Pos, *world.Tx, cube.Face) int {
 	return 15
 }
 
-// RedstoneStrongPower returns no strong power. Redstone blocks power adjacent components directly, but do not strongly
-// power adjacent opaque blocks.
 func (RedstoneBlock) RedstoneStrongPower(cube.Pos, *world.Tx, cube.Face) int {
 	return 0
 }

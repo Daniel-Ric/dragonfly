@@ -21,11 +21,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// World implements a Minecraft world. It manages all aspects of what players
-// can see, such as blocks, entities and particles. World generally provides a
-// synchronised state: All entities, blocks and players usually operate in this
-// world, so World ensures that all its methods will always be safe for
-// simultaneous calls. A nil *World is safe to use but not functional.
 type World struct {
 	conf Config
 	ra   cube.Range
@@ -34,18 +29,12 @@ type World struct {
 	queueClosing chan struct{}
 	queueing     sync.WaitGroup
 
-	// scheduleMu serialises task scheduling against the close transitions
-	// below. scheduling counts in-flight scheduled work that close must drain.
 	scheduleMu sync.Mutex
 	scheduling sync.WaitGroup
-	// closed flips once close starts; new tasks fail with ErrWorldClosed.
-	// closeAcceptingEntityTasks is true only during the close transaction, when
-	// entity Close methods may still schedule final work that close drains.
+
 	closed                    atomic.Bool
 	closeAcceptingEntityTasks atomic.Bool
 
-	// advance is a bool that specifies if this World should advance the current
-	// tick, time and weather saved in the Settings struct held by the World.
 	advance bool
 
 	o sync.Once
@@ -55,29 +44,18 @@ type World struct {
 
 	weather
 
-	// closeStarted closes as soon as World.Close begins, before the close
-	// transaction runs; closing closes once the world stops ticking.
 	closeStarted chan struct{}
 	closing      chan struct{}
 	running      sync.WaitGroup
 
-	// chunks holds a cache of chunks currently loaded. These chunks are cleared
-	// from this map after some time of not being used.
 	chunks        map[ChunkPos]*Column
 	chunkRequests map[ChunkPos]*chunkRequest
 	chunkWorkers  *chunkWorkerPool
 
-	// entities holds a map of entities currently loaded and the last ChunkPos
-	// that the Entity was in. These are tracked so that a call to RemoveEntity
-	// can find the correct Entity.
 	entities map[*EntityHandle]ChunkPos
 
 	r *rand.Rand
 
-	// scheduledUpdates is a map of tick time values indexed by the block
-	// position at which an update is scheduled. If the current tick exceeds the
-	// tick value passed, the block update will be performed and the entry will
-	// be removed from the map.
 	scheduledUpdates *scheduledTickQueue
 	redstone         *redstoneEngine
 	neighbourUpdates []neighbourUpdate
@@ -86,56 +64,35 @@ type World struct {
 	viewers  map[*Loader]Viewer
 }
 
-// transaction is a type that may be added to the transaction queue of a World.
-// Its Run method is called when the transaction is taken out of the queue.
 type transaction interface {
 	Run(w *World)
 }
 
-// New creates a new initialised world. The world may be used right away, but
-// it will not be saved or loaded from files until it has been given a
-// different provider than the default. (NopProvider) By default, the name of
-// the world will be 'World'.
 func New() *World {
 	var conf Config
 	return conf.New()
 }
 
-// Name returns the display name of the world. Generally, this name is
-// displayed at the top of the player list in the pause screen in-game. If a
-// provider is set, the name will be updated according to the name that it
-// provides.
 func (w *World) Name() string {
 	w.set.Lock()
 	defer w.set.Unlock()
 	return w.set.Name
 }
 
-// Dimension returns the Dimension assigned to the World in world.New. The sky
-// colour and behaviour of a variety of world features differ based on the
-// Dimension.
 func (w *World) Dimension() Dimension {
 	return w.conf.Dim
 }
 
-// Range returns the range in blocks of the World (min and max). It is
-// equivalent to calling World.Dimension().Range().
 func (w *World) Range() cube.Range {
 	return w.ra
 }
 
-// BlockRegistry returns the BlockRegistry used by the World.
 func (w *World) BlockRegistry() BlockRegistry {
 	return w.conf.Blocks
 }
 
-// execFunc is a function that performs a synchronised transaction on a World.
 type execFunc func(tx *Tx)
 
-// exec runs f on the World, bypassing the closed check that Do/DoAfter/Call
-// apply — reserved for the World's own machinery (ticking, saving, chunk
-// unload, the close transaction), which must queue work after close begins.
-// The returned channel closes when done; waiting on it from the owner deadlocks.
 func (w *World) exec(f execFunc) <-chan struct{} {
 	c := make(chan struct{})
 	ntx := normalTransaction{c: c, f: f}
@@ -152,8 +109,7 @@ func (w *World) weakExec(valid func() bool, cond *sync.Cond, f execFunc, allowCl
 	if w.conf.Synchronous {
 		run := valid == nil || valid()
 		if run {
-			// As in weakTransaction.Run, f must not run under cond.L: it may
-			// relock it, e.g. through RemoveEntity.
+
 			cond.L.Unlock()
 			tx := newTx(w)
 			f(tx)
@@ -191,8 +147,6 @@ func (w *World) weakExec(valid func() bool, cond *sync.Cond, f execFunc, allowCl
 	return c
 }
 
-// handleTransactions continuously reads transactions from the queue and runs
-// them.
 func (w *World) handleTransactions() {
 	for {
 		select {
@@ -205,20 +159,14 @@ func (w *World) handleTransactions() {
 	}
 }
 
-// EntityRegistry returns the EntityRegistry that was passed to the World's
-// Config upon construction.
 func (w *World) EntityRegistry() EntityRegistry {
 	return w.conf.Entities
 }
 
-// block reads a block from the position passed. If a chunk is not yet loaded
-// at that position, the chunk is loaded, or generated if it could not be found
-// in the world save, and the block returned.
 func (tx *Tx) block(pos cube.Pos) Block {
 	return tx.World().blockInChunk(tx.chunk(chunkPosFromBlockPos(pos)), pos)
 }
 
-// blockLoaded reads a block from a position only if its chunk is already loaded.
 func (w *World) blockLoaded(pos cube.Pos) (Block, bool) {
 	if pos.OutOfBounds(w.ra) {
 		return w.conf.Blocks.Air(), false
@@ -236,21 +184,18 @@ func (w *World) blockLoaded(pos cube.Pos) (Block, bool) {
 	return w.conf.Blocks.BlockByRuntimeIDOrAir(rid), true
 }
 
-// blockInChunk reads a block from a chunk at the position passed. The block
-// is assumed to be within the chunk passed.
 func (w *World) blockInChunk(c *Column, pos cube.Pos) Block {
 	if pos.OutOfBounds(w.ra) {
-		// Fast way out.
+
 		return w.conf.Blocks.Air()
 	}
 	rid := c.Block(uint8(pos[0]), int16(pos[1]), uint8(pos[2]), 0)
 	if w.conf.Blocks.NBTBlock(rid) {
-		// The block was also a block entity, so we look it up in the block entity map.
+
 		if b, ok := c.BlockEntities[pos]; ok {
 			return b
 		}
-		// Despite being a block with NBT, the block didn't actually have any
-		// stored NBT yet. We add it here and update the block.
+
 		nbtB := w.conf.Blocks.BlockByRuntimeIDOrAir(rid).(NBTer).DecodeNBT(map[string]any{}).(Block)
 		c.BlockEntities[pos] = nbtB
 		for _, v := range c.viewers {
@@ -261,12 +206,9 @@ func (w *World) blockInChunk(c *Column, pos cube.Pos) Block {
 	return w.conf.Blocks.BlockByRuntimeIDOrAir(rid)
 }
 
-// biome reads the Biome at the position passed. If a chunk is not yet loaded
-// at that position, the chunk is loaded, or generated if it could not be found
-// in the world save, and the Biome returned.
 func (tx *Tx) biome(pos cube.Pos) Biome {
 	if pos.OutOfBounds(tx.Range()) {
-		// Fast way out.
+
 		return ocean()
 	}
 	id := int(tx.chunk(chunkPosFromBlockPos(pos)).Biome(uint8(pos[0]), int16(pos[1]), uint8(pos[2])))
@@ -278,9 +220,6 @@ func (tx *Tx) biome(pos cube.Pos) Biome {
 	return b
 }
 
-// HighestLightBlocker gets the Y value of the highest fully light blocking
-// block at the x and z values passed in the World. It must not be called from
-// within a transaction; use Tx.HighestLightBlocker instead.
 func (w *World) HighestLightBlocker(x, z int) int {
 	y, _ := Call(context.Background(), w, func(tx *Tx) (int, error) {
 		return tx.highestLightBlocker(x, z), nil
@@ -288,21 +227,14 @@ func (w *World) HighestLightBlocker(x, z int) int {
 	return y
 }
 
-// highestLightBlocker gets the Y value of the highest fully light blocking
-// block at the x and z values passed in the World.
 func (tx *Tx) highestLightBlocker(x, z int) int {
 	return int(tx.chunk(ChunkPos{int32(x >> 4), int32(z >> 4)}).HighestLightBlocker(uint8(x), uint8(z)))
 }
 
-// highestBlock looks up the highest non-air block in the World at a specific x
-// and z The y value of the highest block is returned, or 0 if no blocks were
-// present in the column.
 func (tx *Tx) highestBlock(x, z int) int {
 	return int(tx.chunk(ChunkPos{int32(x >> 4), int32(z >> 4)}).HighestBlock(uint8(x), uint8(z)))
 }
 
-// highestObstructingBlock returns the highest block in the World at a given x
-// and z that has at least a solid top or bottom face.
 func (tx *Tx) highestObstructingBlock(x, z int) int {
 	yHigh := tx.highestBlock(x, z)
 	src := worldSource{tx: tx}
@@ -316,46 +248,20 @@ func (tx *Tx) highestObstructingBlock(x, z int) int {
 	return tx.Range()[0]
 }
 
-// SetOpts holds several parameters that may be set to disable updates in the
-// World of different kinds as a result of a call to SetBlock.
 type SetOpts struct {
-	// DisableBlockUpdates makes SetBlock not update any neighbouring blocks as
-	// a result of the SetBlock call.
 	DisableBlockUpdates bool
-	// DisableLiquidDisplacement disables the displacement of liquid blocks to
-	// the second layer (or back to the first layer, if it already was on the
-	// second layer). Disabling this is not widely recommended unless
-	// performance is very important, or where it is known no liquid can be
-	// present anyway.
+
 	DisableLiquidDisplacement bool
-	// DisableRedstoneUpdates makes SetBlock not invalidate the redstone engine
-	// around the changed block. This is used by the redstone engine while
-	// applying its own block-state updates to avoid duplicate same-tick work.
+
 	DisableRedstoneUpdates bool
-	// KeepRedstonePower makes SetBlock keep the power the redstone engine
-	// holds for the position, for a change that does not affect the power the
-	// block receives or emits, such as the shape of redstone wire.
+
 	KeepRedstonePower bool
 }
 
-// setBlock writes a block to the position passed. If a chunk is not yet loaded
-// at that position, the chunk is first loaded or generated if it could not be
-// found in the world save. setBlock panics if the block passed has not yet
-// been registered using RegisterBlock(). Nil may be passed as the block to set
-// the block to air.
-//
-// A SetOpts struct may be passed to additionally modify behaviour of setBlock,
-// specifically to improve performance under specific circumstances. Nil should
-// be passed where performance is not essential, to make sure the world is
-// updated adequately.
-//
-// setBlock should be avoided in situations where performance is critical when
-// needing to set a lot of blocks to the world. BuildStructure may be used
-// instead.
 func (tx *Tx) setBlock(pos cube.Pos, b Block, opts *SetOpts) {
 	w := tx.World()
 	if pos.OutOfBounds(w.Range()) {
-		// Fast way out.
+
 		return
 	}
 	if opts == nil {
@@ -446,11 +352,10 @@ func (tx *Tx) setBlock(pos cube.Pos, b Block, opts *SetOpts) {
 	}
 }
 
-// setBlockEntity updates block entity data without triggering block updates.
 func (tx *Tx) setBlockEntity(pos cube.Pos, b Block) {
 	w := tx.World()
 	if pos.OutOfBounds(w.Range()) {
-		// Fast way out.
+
 		return
 	}
 	c := tx.chunk(chunkPosFromBlockPos(pos))
@@ -464,12 +369,9 @@ func (tx *Tx) setBlockEntity(pos cube.Pos, b Block) {
 	c.modified = true
 }
 
-// setBiome sets the Biome at the position passed. If a chunk is not yet loaded
-// at that position, the chunk is first loaded or generated if it could not be
-// found in the world save.
 func (tx *Tx) setBiome(pos cube.Pos, b Biome) {
 	if pos.OutOfBounds(tx.Range()) {
-		// Fast way out.
+
 		return
 	}
 	c := tx.chunk(chunkPosFromBlockPos(pos))
@@ -477,13 +379,6 @@ func (tx *Tx) setBiome(pos cube.Pos, b Biome) {
 	c.SetBiome(uint8(pos[0]), int16(pos[1]), uint8(pos[2]), uint32(b.EncodeBiome()))
 }
 
-// buildStructure builds a Structure passed at a specific position in the
-// world. Unlike setBlock, it takes a Structure implementation, which provides
-// blocks to be placed at a specific location. buildStructure is specifically
-// optimised to be able to process a large batch of chunks simultaneously and
-// will do so within much less time than separate setBlock calls would. The
-// method operates on a per-chunk basis, setting all blocks within a single
-// chunk part of the Structure before moving on to the next chunk.
 func (tx *Tx) buildStructure(pos cube.Pos, s Structure) {
 	w := tx.World()
 	dim := s.Dimensions()
@@ -493,10 +388,6 @@ func (tx *Tx) buildStructure(pos cube.Pos, s Structure) {
 		return tx.block(cube.Pos{pos[0] + x, pos[1] + y, pos[2] + z})
 	}
 
-	// We approach this on a per-chunk basis, so that we can keep only one chunk
-	// in memory at a time while not needing to acquire a new chunk lock for
-	// every block. This also allows us not to send block updates, but instead
-	// send a single chunk update once.
 	for chunkX := pos[0] >> 4; chunkX <= maxX>>4; chunkX++ {
 		for chunkZ := pos[2] >> 4; chunkZ <= maxZ>>4; chunkZ++ {
 			chunkPos := ChunkPos{int32(chunkX), int32(chunkZ)}
@@ -514,11 +405,10 @@ func (tx *Tx) buildStructure(pos cube.Pos, s Structure) {
 				for localY := 0; localY < 16; localY++ {
 					yOffset := baseY + localY
 					if yOffset > w.Range()[1] || yOffset >= maxY {
-						// We've hit the height limit for blocks.
+
 						break
 					} else if yOffset < w.Range()[0] || yOffset < pos[1] {
-						// We've got a block below the minimum, but other blocks might still reach above
-						// it, so don't break but continue.
+
 						continue
 					}
 					for localX := 0; localX < 16; localX++ {
@@ -552,11 +442,9 @@ func (tx *Tx) buildStructure(pos cube.Pos, s Structure) {
 					}
 				}
 			}
-			c.SetBlock(0, 0, 0, 0, c.Block(0, 0, 0, 0)) // Make sure the heightmap is recalculated.
+			c.SetBlock(0, 0, 0, 0, c.Block(0, 0, 0, 0))
 			c.modified = true
 
-			// After setting all blocks of the structure within a single chunk,
-			// we show the new chunk to all viewers once.
 			for _, viewer := range c.viewers {
 				viewer.ViewChunk(chunkPos, w.Dimension(), c.BlockEntities, c.Chunk)
 			}
@@ -564,13 +452,10 @@ func (tx *Tx) buildStructure(pos cube.Pos, s Structure) {
 	}
 }
 
-// liquid attempts to return a Liquid block at the position passed. This
-// Liquid may be in the foreground or in any other layer. If found, the Liquid
-// is returned. If not, the bool returned is false.
 func (tx *Tx) liquid(pos cube.Pos) (Liquid, bool) {
 	w := tx.World()
 	if pos.OutOfBounds(w.Range()) {
-		// Fast way out.
+
 		return nil, false
 	}
 	c := tx.chunk(chunkPosFromBlockPos(pos))
@@ -596,16 +481,10 @@ func (tx *Tx) liquid(pos cube.Pos) (Liquid, bool) {
 	return liq, ok
 }
 
-// setLiquid sets a Liquid at a specific position in the World. Unlike
-// setBlock, setLiquid will not necessarily overwrite any existing blocks. It
-// will instead be in the same position as a block currently there, unless
-// there already is a Liquid at that position, in which case it will be
-// overwritten. If nil is passed for the Liquid, any Liquid currently present
-// will be removed.
 func (tx *Tx) setLiquid(pos cube.Pos, b Liquid) {
 	w := tx.World()
 	if pos.OutOfBounds(w.Range()) {
-		// Fast way out.
+
 		return
 	}
 	chunkPos := chunkPosFromBlockPos(pos)
@@ -640,9 +519,6 @@ func (tx *Tx) setLiquid(pos cube.Pos, b Liquid) {
 	w.redstone.invalidateAround(pos, pos, RedstoneUpdateCauseBlockUpdate, w.Range())
 }
 
-// removeLiquids removes any liquid blocks that may be present at a specific
-// block position in the chunk passed. The bool returned specifies if no blocks
-// were left on the foreground layer.
 func (w *World) removeLiquids(c *Column, pos cube.Pos) bool {
 	x, y, z := uint8(pos[0]), int16(pos[1]), uint8(pos[2])
 	air := w.conf.Blocks.Air()
@@ -664,8 +540,6 @@ func (w *World) removeLiquids(c *Column, pos cube.Pos) bool {
 	return noneLeft
 }
 
-// removeLiquidOnLayer removes a liquid block from a specific layer in the
-// chunk passed, returning true if successful.
 func (w *World) removeLiquidOnLayer(c *chunk.Chunk, x uint8, y int16, z, layer uint8) (bool, bool) {
 	id := c.Block(x, y, z, layer)
 	airRID := w.conf.Blocks.AirRuntimeID()
@@ -682,12 +556,10 @@ func (w *World) removeLiquidOnLayer(c *chunk.Chunk, x uint8, y int16, z, layer u
 	return id == airRID, false
 }
 
-// additionalLiquid checks if the block at a position has additional liquid on
-// another layer and returns the liquid if so.
 func (tx *Tx) additionalLiquid(pos cube.Pos) (Liquid, bool) {
 	w := tx.World()
 	if pos.OutOfBounds(w.Range()) {
-		// Fast way out.
+
 		return nil, false
 	}
 	c := tx.chunk(chunkPosFromBlockPos(pos))
@@ -702,18 +574,14 @@ func (tx *Tx) additionalLiquid(pos cube.Pos) (Liquid, bool) {
 	return liq, ok
 }
 
-// light returns the light level at the position passed. This is the highest of
-// the sky and block light. The light value returned is a value in the range
-// 0-15, where 0 means there is no light present, whereas 15 means the block is
-// fully lit.
 func (tx *Tx) light(pos cube.Pos) uint8 {
 	w := tx.World()
 	if pos[1] < w.ra[0] {
-		// Fast way out.
+
 		return 0
 	}
 	if pos[1] > w.ra[1] {
-		// Above the rest of the world, so full skylight.
+
 		return 15
 	}
 	c, ok := w.loadedChunk(chunkPosFromBlockPos(pos))
@@ -723,25 +591,19 @@ func (tx *Tx) light(pos cube.Pos) uint8 {
 	return c.Light(uint8(pos[0]), int16(pos[1]), uint8(pos[2]))
 }
 
-// skyLight returns the skylight level at the position passed. This light level
-// is not influenced by blocks that emit light, such as torches. The light
-// value, similarly to light, is a value in the range 0-15, where 0 means no
-// light is present.
 func (tx *Tx) skyLight(pos cube.Pos) uint8 {
 	w := tx.World()
 	if pos[1] < w.ra[0] {
-		// Fast way out.
+
 		return 0
 	}
 	if pos[1] > w.ra[1] {
-		// Above the rest of the world, so full skylight.
+
 		return 15
 	}
 	return tx.chunk(chunkPosFromBlockPos(pos)).SkyLight(uint8(pos[0]), int16(pos[1]), uint8(pos[2]))
 }
 
-// blockLight returns the block light level at the position passed. Unlike light, this level is not
-// influenced by the light of the sky.
 func (tx *Tx) blockLight(pos cube.Pos) uint8 {
 	w := tx.World()
 	if pos[1] < w.ra[0] || pos[1] > w.ra[1] {
@@ -750,8 +612,6 @@ func (tx *Tx) blockLight(pos cube.Pos) uint8 {
 	return tx.chunk(chunkPosFromBlockPos(pos)).BlockLight(uint8(pos[0]), int16(pos[1]), uint8(pos[2]))
 }
 
-// Time returns the current time of the world. The time is incremented every
-// 1/20th of a second, unless World.StopTime() is called.
 func (w *World) Time() int {
 	if w == nil {
 		return 0
@@ -761,8 +621,6 @@ func (w *World) Time() int {
 	return int(w.set.Time)
 }
 
-// SetTime sets the new time of the world. SetTime will always work, regardless
-// of whether the time is stopped or not.
 func (w *World) SetTime(new int) {
 	if w == nil {
 		return
@@ -777,21 +635,14 @@ func (w *World) SetTime(new int) {
 	}
 }
 
-// StopTime stops the time in the world. When called, the time will no longer
-// cycle and the world will remain at the time when StopTime is called. The
-// time may be restarted by calling World.StartTime().
 func (w *World) StopTime() {
 	w.enableTimeCycle(false)
 }
 
-// StartTime restarts the time in the world. When called, the time will start
-// cycling again and the day/night cycle will continue. The time may be stopped
-// again by calling World.StopTime().
 func (w *World) StartTime() {
 	w.enableTimeCycle(true)
 }
 
-// TimeCycle returns whether time cycle is enabled.
 func (w *World) TimeCycle() bool {
 	if w == nil {
 		return false
@@ -801,7 +652,6 @@ func (w *World) TimeCycle() bool {
 	return w.set.TimeCycle
 }
 
-// enableTimeCycle enables or disables the time cycling of the World.
 func (w *World) enableTimeCycle(v bool) {
 	if w == nil {
 		return
@@ -815,8 +665,6 @@ func (w *World) enableTimeCycle(v bool) {
 	}
 }
 
-// temperature returns the temperature in the World at a specific position.
-// Higher altitudes and different biomes influence the temperature returned.
 func (tx *Tx) temperature(pos cube.Pos) float64 {
 	const (
 		tempDrop = 1.0 / 600
@@ -826,8 +674,6 @@ func (tx *Tx) temperature(pos cube.Pos) float64 {
 	return tx.biome(pos).Temperature() - float64(diff)*tempDrop
 }
 
-// addParticle spawns a Particle at a given position in the World. Viewers that
-// are viewing the chunk will be shown the particle.
 func (w *World) addParticle(pos mgl64.Vec3, p Particle) {
 	p.Spawn(w, pos)
 	for _, viewer := range w.viewersOf(pos) {
@@ -835,8 +681,6 @@ func (w *World) addParticle(pos mgl64.Vec3, p Particle) {
 	}
 }
 
-// playSound plays a sound at a specific position in the World. Viewers of that
-// position will be able to hear the sound if they are close enough.
 func (w *World) playSound(tx *Tx, pos mgl64.Vec3, s Sound) {
 	ctx := tx.Event()
 	if w.Handler().HandleSound(ctx, s, pos); ctx.Cancelled() {
@@ -848,16 +692,10 @@ func (w *World) playSound(tx *Tx, pos mgl64.Vec3, s Sound) {
 	}
 }
 
-// addEntity adds an EntityHandle to a World. The Entity will be visible to all
-// viewers of the World that have the chunk at the EntityHandle's position. If
-// the chunk that the EntityHandle is in is not yet loaded, it will first be
-// loaded. addEntity panics if the EntityHandle is already in a world.
-// addEntity returns the Entity created by the EntityHandle.
 func (w *World) addEntity(tx *Tx, handle *EntityHandle) Entity {
 	return w.addEntityAt(tx, handle, handle.data.Pos)
 }
 
-// addEntityAt adds an EntityHandle to a World at the position passed.
 func (w *World) addEntityAt(tx *Tx, handle *EntityHandle, pos mgl64.Vec3) Entity {
 	handle.setAndUnlockWorldAt(w, pos)
 	chunkPos := chunkPosFromVec3(handle.data.Pos)
@@ -868,7 +706,7 @@ func (w *World) addEntityAt(tx *Tx, handle *EntityHandle, pos mgl64.Vec3) Entity
 
 	e := handle.mustEntity(tx)
 	for _, v := range c.viewers {
-		// Show the entity to all viewers in the chunk of the entity.
+
 		showEntity(e, v)
 	}
 	w.Handler().HandleEntitySpawn(tx, e)
@@ -876,15 +714,11 @@ func (w *World) addEntityAt(tx *Tx, handle *EntityHandle, pos mgl64.Vec3) Entity
 	return e
 }
 
-// removeEntity removes an Entity from the World that is currently present in
-// it. Any viewers of the Entity will no longer be able to see it.
-// removeEntity returns the EntityHandle of the Entity. After removing an Entity
-// from the World, the Entity is no longer usable.
 func (w *World) removeEntity(e Entity, tx *Tx) *EntityHandle {
 	handle := e.H()
 	pos, found := w.entities[handle]
 	if !found {
-		// The entity currently isn't in this world.
+
 		return nil
 	}
 	w.Handler().HandleEntityDespawn(tx, e)
@@ -901,8 +735,6 @@ func (w *World) removeEntity(e Entity, tx *Tx) *EntityHandle {
 	return handle
 }
 
-// removeEntityFromViewLayers removes stale overrides for despawned entities. Entities that own a ViewLayer,
-// such as players, are skipped because they may be removed temporarily when respawning or changing worlds.
 func (w *World) removeEntityFromViewLayers(e Entity) {
 	if _, ok := e.(viewLayerViewer); ok {
 		return
@@ -917,8 +749,6 @@ func (w *World) removeEntityFromViewLayers(e Entity) {
 	}
 }
 
-// entitiesWithin returns an iterator that yields all entities contained within
-// the cube.BBox passed.
 func (w *World) entitiesWithin(tx *Tx, box cube.BBox) iter.Seq[Entity] {
 	return func(yield func(Entity) bool) {
 		minPos, maxPos := chunkPosFromVec3(box.Min()), chunkPosFromVec3(box.Max())
@@ -927,7 +757,7 @@ func (w *World) entitiesWithin(tx *Tx, box cube.BBox) iter.Seq[Entity] {
 			for z := minPos[1]; z <= maxPos[1]; z++ {
 				c, ok := w.chunks[ChunkPos{x, z}]
 				if !ok {
-					// The chunk wasn't loaded, so there are no entities here.
+
 					continue
 				}
 				for _, handle := range slices.Clone(c.Entities) {
@@ -944,7 +774,6 @@ func (w *World) entitiesWithin(tx *Tx, box cube.BBox) iter.Seq[Entity] {
 	}
 }
 
-// allEntities returns an iterator that yields all entities in the World.
 func (w *World) allEntities(tx *Tx) iter.Seq[Entity] {
 	return func(yield func(Entity) bool) {
 		for e := range w.entities {
@@ -955,7 +784,6 @@ func (w *World) allEntities(tx *Tx) iter.Seq[Entity] {
 	}
 }
 
-// allPlayers returns an iterator that yields all player entities in the World.
 func (w *World) allPlayers(tx *Tx) iter.Seq[Entity] {
 	return func(yield func(Entity) bool) {
 		for e := range w.entities {
@@ -968,8 +796,6 @@ func (w *World) allPlayers(tx *Tx) iter.Seq[Entity] {
 	}
 }
 
-// Spawn returns the spawn of the world. Every new player will by default spawn
-// on this position in the world when joining.
 func (w *World) Spawn() cube.Pos {
 	if w == nil {
 		return cube.Pos{}
@@ -986,14 +812,11 @@ func (w *World) Spawn() cube.Pos {
 	return w.set.Spawn
 }
 
-// SetSpawn sets the spawn of the world to a different position. The player
-// will be spawned in the centre of this position when newly joining.
 func (w *World) SetSpawn(pos cube.Pos) {
 	if w == nil {
 		return
 	}
 
-	// nether has no spawn point and end spawn point is always 100 50 0.
 	if w.Dimension() == Nether || w.Dimension() == End {
 		return
 	}
@@ -1008,7 +831,6 @@ func (w *World) SetSpawn(pos cube.Pos) {
 	}
 }
 
-// PlayerSpawn returns the spawn position of a player with a UUID in this World.
 func (w *World) PlayerSpawn(id uuid.UUID) cube.Pos {
 	if w == nil {
 		return cube.Pos{}
@@ -1024,9 +846,6 @@ func (w *World) PlayerSpawn(id uuid.UUID) cube.Pos {
 	return pos
 }
 
-// SetPlayerSpawn sets the spawn position of a player with a UUID in this
-// World. If the player has a spawn in the world, the player will be teleported
-// to this location on respawn.
 func (w *World) SetPlayerSpawn(id uuid.UUID, pos cube.Pos) {
 	if w == nil {
 		return
@@ -1036,8 +855,6 @@ func (w *World) SetPlayerSpawn(id uuid.UUID, pos cube.Pos) {
 	}
 }
 
-// SetRequiredSleepDuration sets the duration of time players in the world must sleep for, in order to advance to the
-// next day.
 func (w *World) SetRequiredSleepDuration(duration time.Duration) {
 	if w == nil {
 		return
@@ -1047,9 +864,6 @@ func (w *World) SetRequiredSleepDuration(duration time.Duration) {
 	w.set.RequiredSleepTicks = duration.Milliseconds() / 50
 }
 
-// DefaultGameMode returns the default game mode of the world. When players
-// join, they are given this game mode. The default game mode may be changed
-// using SetDefaultGameMode().
 func (w *World) DefaultGameMode() GameMode {
 	if w == nil {
 		return GameModeSurvival
@@ -1059,8 +873,6 @@ func (w *World) DefaultGameMode() GameMode {
 	return w.set.DefaultGameMode
 }
 
-// SetTickRange sets the range in chunks around each Viewer that will have the
-// chunks (their blocks and entities) ticked when the World is ticked.
 func (w *World) SetTickRange(v int) {
 	if w == nil {
 		return
@@ -1070,15 +882,12 @@ func (w *World) SetTickRange(v int) {
 	w.set.TickRange = int32(v)
 }
 
-// tickRange returns the tick range around each Viewer.
 func (w *World) tickRange() int {
 	w.set.Lock()
 	defer w.set.Unlock()
 	return int(w.set.TickRange)
 }
 
-// SetDefaultGameMode changes the default game mode of the world. When players
-// join, they are then given that game mode.
 func (w *World) SetDefaultGameMode(mode GameMode) {
 	if w == nil {
 		return
@@ -1088,8 +897,6 @@ func (w *World) SetDefaultGameMode(mode GameMode) {
 	w.set.DefaultGameMode = mode
 }
 
-// Difficulty returns the difficulty of the world. Properties of mobs in the
-// world and the player's hunger will depend on this difficulty.
 func (w *World) Difficulty() Difficulty {
 	if w == nil {
 		return DifficultyNormal
@@ -1099,7 +906,6 @@ func (w *World) Difficulty() Difficulty {
 	return w.set.Difficulty
 }
 
-// SetDifficulty changes the difficulty of a world.
 func (w *World) SetDifficulty(d Difficulty) {
 	if w == nil {
 		return
@@ -1109,12 +915,6 @@ func (w *World) SetDifficulty(d Difficulty) {
 	w.set.Difficulty = d
 }
 
-// scheduleBlockUpdate schedules a block update at the position passed for the
-// block type passed after a specific delay. If the block at that position does
-// not handle block updates, nothing will happen.
-// Block updates are both block and position specific. A block update is only
-// scheduled if no block update with the same position and block type is
-// already scheduled at a later time than the newly scheduled update.
 func (w *World) scheduleBlockUpdate(pos cube.Pos, b Block, delay time.Duration) {
 	if pos.OutOfBounds(w.Range()) {
 		return
@@ -1122,8 +922,6 @@ func (w *World) scheduleBlockUpdate(pos cube.Pos, b Block, delay time.Duration) 
 	w.scheduledUpdates.schedule(w.conf.Blocks, pos, b, delay)
 }
 
-// doBlockUpdatesAround schedules block updates directly around and on the
-// position passed.
 func (w *World) doBlockUpdatesAround(pos cube.Pos) {
 	if w == nil || pos.OutOfBounds(w.Range()) {
 		return
@@ -1136,21 +934,14 @@ func (w *World) doBlockUpdatesAround(pos cube.Pos) {
 	}, w.Range())
 }
 
-// neighbourUpdate represents a position that needs to be updated because of a
-// neighbour that changed.
 type neighbourUpdate struct {
 	pos, neighbour cube.Pos
 }
 
-// updateNeighbour ticks the position passed as a result of the neighbour
-// passed being updated.
 func (w *World) updateNeighbour(pos, changedNeighbour cube.Pos) {
 	w.neighbourUpdates = append(w.neighbourUpdates, neighbourUpdate{pos: pos, neighbour: changedNeighbour})
 }
 
-// Handle changes the current Handler of the world. As a result, events called
-// by the world will call the methods of the Handler passed. Handle sets the
-// world's Handler to NopHandler if nil is passed.
 func (w *World) Handle(h Handler) {
 	if w == nil {
 		return
@@ -1161,7 +952,6 @@ func (w *World) Handle(h Handler) {
 	w.handler.Store(&h)
 }
 
-// viewersOf returns all viewers viewing the position passed.
 func (w *World) viewersOf(pos mgl64.Vec3) []Viewer {
 	c, ok := w.chunks[chunkPosFromVec3(pos)]
 	if !ok {
@@ -1170,11 +960,6 @@ func (w *World) viewersOf(pos mgl64.Vec3) []Viewer {
 	return c.viewers
 }
 
-// PortalDestination returns the destination World for a portal of a specific
-// Dimension. If no destination World could be found, the current World is
-// returned. Calling PortalDestination(Nether) on an Overworld World returns
-// Nether, while calling PortalDestination(Nether) on a Nether World will
-// return the Overworld, for instance.
 func (w *World) PortalDestination(dim Dimension) *World {
 	if w.conf.PortalDestination == nil {
 		return w
@@ -1185,12 +970,10 @@ func (w *World) PortalDestination(dim Dimension) *World {
 	return w
 }
 
-// Save saves the World to the provider.
 func (w *World) Save() {
 	<-w.exec(w.save(w.saveChunk))
 }
 
-// save saves all loaded chunks to the World's provider.
 func (w *World) save(f func(*Tx, ChunkPos, *Column)) execFunc {
 	return func(tx *Tx) {
 		if w.conf.ReadOnly {
@@ -1205,7 +988,6 @@ func (w *World) save(f func(*Tx, ChunkPos, *Column)) execFunc {
 	}
 }
 
-// saveChunk saves a chunk and its entities to disk after compacting the chunk.
 func (w *World) saveChunk(_ *Tx, pos ChunkPos, c *Column) {
 	if !w.conf.ReadOnly && c.modified {
 		c.Compact()
@@ -1215,16 +997,11 @@ func (w *World) saveChunk(_ *Tx, pos ChunkPos, c *Column) {
 	}
 }
 
-// closeChunk saves a chunk and its entities to disk after compacting the chunk.
-// Afterwards, scheduled updates from that chunk are removed and all entities
-// in it are closed.
 func (w *World) closeChunk(tx *Tx, pos ChunkPos, c *Column) {
 	w.saveChunk(tx, pos, c)
 	w.scheduledUpdates.removeChunk(pos)
 	w.redstone.removeChunk(pos)
-	// Note: We close c.Entities here because some entities may remove
-	// themselves from the world in their Close method, which can lead to
-	// unexpected conditions.
+
 	for _, e := range slices.Clone(c.Entities) {
 		_ = e.mustEntity(tx).Close()
 	}
@@ -1232,14 +1009,11 @@ func (w *World) closeChunk(tx *Tx, pos ChunkPos, c *Column) {
 	delete(w.chunks, pos)
 }
 
-// Close closes the world and saves all chunks currently loaded.
 func (w *World) Close() error {
 	w.o.Do(w.close)
 	return nil
 }
 
-// close stops the World from ticking, saves all chunks to the Provider and
-// updates the world's settings.
 func (w *World) close() {
 	w.scheduleMu.Lock()
 	w.closed.Store(true)
@@ -1251,7 +1025,7 @@ func (w *World) close() {
 	w.closeAcceptingEntityTasks.Store(true)
 	w.scheduleMu.Unlock()
 	<-w.exec(func(tx *Tx) {
-		// Let user code run anything that needs to be finished before closing.
+
 		w.Handler().HandleClose(tx)
 		tx.runDeferred()
 		w.Handle(NopHandler{})
@@ -1279,8 +1053,6 @@ func (w *World) close() {
 	}
 }
 
-// allViewers returns all viewers and loaders, regardless of where in the world
-// they are viewing.
 func (w *World) allViewers() ([]Viewer, []*Loader) {
 	w.viewerMu.Lock()
 	defer w.viewerMu.Unlock()
@@ -1293,8 +1065,6 @@ func (w *World) allViewers() ([]Viewer, []*Loader) {
 	return viewers, loaders
 }
 
-// addWorldViewer adds a viewer to the world. Should only be used while the
-// viewer isn't viewing any chunks.
 func (w *World) addWorldViewer(l *Loader) {
 	w.viewerMu.Lock()
 	w.viewers[l] = l.viewer
@@ -1309,9 +1079,6 @@ func (w *World) addWorldViewer(l *Loader) {
 	l.viewer.ViewWorldSpawn(w.Spawn())
 }
 
-// addViewer adds a viewer to the World at a given position. Any events that
-// happen in the chunk at that position, such as block and entity changes, will
-// be sent to the viewer.
 func (w *World) addViewer(tx *Tx, c *Column, loader *Loader) {
 	c.viewers = append(c.viewers, loader.viewer)
 	c.loaders = append(c.loaders, loader)
@@ -1321,9 +1088,6 @@ func (w *World) addViewer(tx *Tx, c *Column, loader *Loader) {
 	}
 }
 
-// removeViewer removes a viewer from a chunk position. All entities will be
-// hidden from the viewer and no more calls will be made when events in the
-// chunk happen.
 func (w *World) removeViewer(tx *Tx, pos ChunkPos, loader *Loader) {
 	if w == nil {
 		return
@@ -1337,13 +1101,11 @@ func (w *World) removeViewer(tx *Tx, pos ChunkPos, loader *Loader) {
 		c.loaders = slices.Delete(c.loaders, i, i+1)
 	}
 
-	// Hide all entities in the chunk from the viewer.
 	for _, entity := range c.Entities {
 		loader.viewer.HideEntity(entity.mustEntity(tx))
 	}
 }
 
-// Handler returns the Handler of the world.
 func (w *World) Handler() Handler {
 	if w == nil {
 		return NopHandler{}
@@ -1351,24 +1113,17 @@ func (w *World) Handler() Handler {
 	return *w.handler.Load()
 }
 
-// showEntity shows an Entity to a viewer of the world. It makes sure
-// everything of the Entity, including the items held, is shown.
 func showEntity(e Entity, viewer Viewer) {
 	viewer.ViewEntity(e)
 	viewer.ViewEntityItems(e)
 	viewer.ViewEntityArmour(e)
 }
 
-// loadedChunk returns chunk & true only if chunk at position passed is loaded.
 func (w *World) loadedChunk(pos ChunkPos) (*Column, bool) {
 	c, ok := w.chunks[pos]
 	return c, ok
 }
 
-// chunk reads a chunk from the position passed. If a chunk at that position is
-// not yet loaded, the chunk is loaded from the provider, or generated if it
-// did not yet exist. Additionally, chunks newly loaded have the light in them
-// calculated before they are returned.
 func (tx *Tx) chunk(pos ChunkPos) *Column {
 	w := tx.World()
 	c, ok := w.chunks[pos]
@@ -1389,8 +1144,6 @@ func (tx *Tx) chunk(pos ChunkPos) *Column {
 	return w.addChunk(pos, col)
 }
 
-// loadChunk loads a chunk from the provider, or generates a chunk if one
-// doesn't currently exist, and calculates the light within it.
 func (w *World) loadChunk(pos ChunkPos) (*chunk.Column, error) {
 	column, err := w.conf.Provider.LoadColumn(pos, w.conf.Dim)
 	if err != nil {
@@ -1405,21 +1158,17 @@ func (w *World) loadChunk(pos ChunkPos) (*chunk.Column, error) {
 	return column, nil
 }
 
-// emptyColumn returns an empty column, used as a stand-in when a chunk could
-// not be loaded.
 func (w *World) emptyColumn() *Column {
 	return w.columnFrom(&chunk.Column{Chunk: chunk.New(w.conf.Blocks, w.Range())}, ChunkPos{})
 }
 
-// loadChunkAsync loads or generates the chunk at pos in the background,
-// calling callback once ready. It returns false if it could not be scheduled.
 func (w *World) loadChunkAsync(tx *Tx, pos ChunkPos, callback chunkCallback) bool {
 	if c, ok := w.chunks[pos]; ok {
 		callback(tx, c)
 		return true
 	}
 	if w.conf.Synchronous {
-		// Synchronous worlds have no chunk workers; load on the calling goroutine.
+
 		callback(tx, tx.chunk(pos))
 		return true
 	}
@@ -1435,9 +1184,6 @@ func (w *World) loadChunkAsync(tx *Tx, pos ChunkPos, callback chunkCallback) boo
 	return true
 }
 
-// addChunk adds a loaded or generated chunk to the world, spawning saved
-// entities and spreading light to neighbouring chunks. The chunk passed must
-// already have its own light calculated.
 func (w *World) addChunk(pos ChunkPos, c *chunk.Column) *Column {
 	column := w.columnFrom(c, pos)
 	w.chunks[pos] = column
@@ -1451,8 +1197,6 @@ func (w *World) addChunk(pos ChunkPos, c *chunk.Column) *Column {
 	return column
 }
 
-// chunkFromAsyncPool waits for a pending background load of the chunk at pos,
-// returning false if none was underway.
 func (w *World) chunkFromAsyncPool(tx *Tx, pos ChunkPos) (*Column, bool) {
 	req, ok := w.chunkRequests[pos]
 	if ok {
@@ -1462,44 +1206,35 @@ func (w *World) chunkFromAsyncPool(tx *Tx, pos ChunkPos) (*Column, bool) {
 	return nil, false
 }
 
-// calculateLight calculates the light in the chunk passed and spreads the
-// light of any surrounding neighbours if they have all chunks loaded around it
-// as a result of the one passed.
 func (w *World) calculateLight(centre ChunkPos) {
 	for x := int32(-1); x <= 1; x++ {
 		for z := int32(-1); z <= 1; z++ {
-			// For all the neighbours of this chunk, if they exist, check if all
-			// neighbours of that chunk now exist because of this one.
+
 			pos := ChunkPos{centre[0] + x, centre[1] + z}
 			if _, ok := w.chunks[pos]; ok {
-				// Attempt to spread the light of all neighbours into the
-				// surrounding ones.
+
 				w.spreadLight(pos)
 			}
 		}
 	}
 }
 
-// spreadLight spreads the light from the chunk passed at the position passed
-// to all neighbours if each of them is loaded.
 func (w *World) spreadLight(pos ChunkPos) {
 	c := make([]*chunk.Chunk, 0, 9)
 	for z := int32(-1); z <= 1; z++ {
 		for x := int32(-1); x <= 1; x++ {
 			neighbour, ok := w.chunks[ChunkPos{pos[0] + x, pos[1] + z}]
 			if !ok {
-				// Not all surrounding chunks existed: Stop spreading light.
+
 				return
 			}
 			c = append(c, neighbour.Chunk)
 		}
 	}
-	// All chunks surrounding the current one are present, so we can spread.
+
 	chunk.LightArea(c, int(pos[0])-1, int(pos[1])-1).Spread()
 }
 
-// autoSave runs until the world is running, saving and removing chunks that
-// are no longer in use.
 func (w *World) autoSave() {
 	save := &time.Ticker{C: make(<-chan time.Time)}
 	if w.conf.SaveInterval > 0 {
@@ -1522,7 +1257,6 @@ func (w *World) autoSave() {
 	}
 }
 
-// closeUnusedChunk closes all chunks currently not in use by any viewer.
 func (w *World) closeUnusedChunks(tx *Tx) {
 	for pos, c := range w.chunks {
 		if len(c.viewers) == 0 {
@@ -1531,8 +1265,6 @@ func (w *World) closeUnusedChunks(tx *Tx) {
 	}
 }
 
-// Column represents the data of a chunk including the (block) entities and
-// viewers and loaders.
 type Column struct {
 	modified bool
 
@@ -1544,8 +1276,6 @@ type Column struct {
 	loaders []*Loader
 }
 
-// columnTo converts a Column to a chunk.Column so that it can be written to
-// a provider.
 func (w *World) columnTo(col *Column, pos ChunkPos) *chunk.Column {
 	scheduled := w.scheduledUpdates.fromChunk(pos)
 	c := &chunk.Column{
@@ -1570,8 +1300,6 @@ func (w *World) columnTo(col *Column, pos ChunkPos) *chunk.Column {
 	return c
 }
 
-// columnFrom converts a chunk.Column to a Column after reading it from a
-// provider.
 func (w *World) columnFrom(c *chunk.Column, _ ChunkPos) *Column {
 	col := &Column{
 		Chunk:         c.Chunk,
