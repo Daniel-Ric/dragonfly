@@ -25,7 +25,7 @@ func (WindsweptForest) WaterColour() color.RGBA {
 }
 
 func (WindsweptForest) Tags() []string {
-	return []string{"animal", "extreme_hills", "forest", "monster", "mountain", "overworld", "spawns_cold_variant_farm_animals", "has_structure_abandoned_camp"}
+	return []string{"animal", "extreme_hills", "forest", "monster", "mountain", "overworld", "spawns_cold_variant_farm_animals", "spawns_cold_variant_frogs", "has_structure_abandoned_camp"}
 }
 
 func (WindsweptForest) String() string {

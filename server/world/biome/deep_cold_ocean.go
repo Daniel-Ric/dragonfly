@@ -25,7 +25,7 @@ func (DeepColdOcean) WaterColour() color.RGBA {
 }
 
 func (DeepColdOcean) Tags() []string {
-	return []string{"cold", "deep", "monster", "ocean", "overworld", "spawns_cold_variant_farm_animals", "fast_fishing", "high_seas"}
+	return []string{"cold", "deep", "monster", "ocean", "overworld", "spawns_cold_variant_farm_animals", "spawns_cold_variant_frogs", "fast_fishing", "high_seas"}
 }
 
 func (DeepColdOcean) String() string {

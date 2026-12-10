@@ -25,7 +25,7 @@ func (MountainEdge) WaterColour() color.RGBA {
 }
 
 func (MountainEdge) Tags() []string {
-	return []string{"animal", "edge", "extreme_hills", "monster", "mountain", "overworld", "spawns_cold_variant_farm_animals"}
+	return []string{"animal", "edge", "extreme_hills", "monster", "mountain", "overworld", "spawns_cold_variant_farm_animals", "spawns_cold_variant_frogs"}
 }
 
 func (MountainEdge) String() string {
